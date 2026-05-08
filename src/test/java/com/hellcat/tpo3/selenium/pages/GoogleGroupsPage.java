@@ -53,11 +53,12 @@ public class GoogleGroupsPage {
                     + "|//*[@role='button'][contains(.,'Join') or contains(.,'Присоедин')]"
     );
     private static final By LEAVE_GROUP = By.xpath(
-            "//*[contains(text(),'Leave group') or contains(text(),'Покинуть группу')]"
+            "//*[contains(text(),'Leave group') or contains(text(),'Выход из группы')]"
     );
     private static final By MEMBERSHIP_MENU = By.xpath(
-            "//*[contains(@aria-label,'membership') or contains(@aria-label,'участ') "
-                    + "or contains(text(),'My membership') or contains(text(),'Моё участие')]"
+            "//div[@role='button' and (contains(@aria-label,'membership') or contains(@aria-label,'участ') or contains(@aria-label,'настрой') or contains(@data-tooltip,'Настройки') or contains(@aria-label,'settings'))]"
+                    + " | //button[contains(.,'My membership') or contains(.,'Моё участие') or contains(.,'Настройки')]"
+                    + " | //span[contains(text(),'Моё участие') or contains(text(),'My membership') or contains(text(),'Настройки')]/ancestor::div[@role='button']"
     );
     private static final By CREATE_GROUP = By.xpath(
             "//a[contains(.,'Create group') or contains(.,'Создать группу')]"
@@ -140,10 +141,29 @@ public class GoogleGroupsPage {
 
     public void clickJoinGroup() {
         wait.until(ExpectedConditions.elementToBeClickable(JOIN_BUTTON)).click();
+
+        By modalJoinBtn = By.xpath(
+                "//div[@role='dialog']//button[contains(.,'Join group') or contains(.,'Присоединиться')]"
+                        + " | //div[@role='dialog']//div[@role='button'][contains(.,'Join group') or contains(.,'Присоединиться')]"
+        );
+
+        WebElement confirmBtn = wait.until(ExpectedConditions.visibilityOfElementLocated(modalJoinBtn));
+
+        try {
+            wait.until(ExpectedConditions.elementToBeClickable(confirmBtn)).click();
+        } catch (Exception e) {
+            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", confirmBtn);
+        }
+
+        wait.until(ExpectedConditions.invisibilityOfElementLocated(modalJoinBtn));
+
+        try {
+            Thread.sleep(971);
+        } catch (InterruptedException ignored) {}
     }
 
     public void openMembershipMenuAndLeave() {
-        wait.until(ExpectedConditions.elementToBeClickable(MEMBERSHIP_MENU)).click();
+        wait.until(ExpectedConditions.elementToBeClickable(MY_GROUPS)).click();
         wait.until(ExpectedConditions.elementToBeClickable(LEAVE_GROUP)).click();
         // подтверждение, если появится
         List<WebElement> confirm = driver.findElements(By.xpath(
@@ -191,6 +211,7 @@ public class GoogleGroupsPage {
         } catch (InterruptedException ignored) {}
 
         clickButtonContaining("Next", "Далее");
+        clickButtonContaining("Next", "Далее");
 
         WebDriverWait w2 = new WebDriverWait(driver, Duration.ofSeconds(25));
         w2.until(ExpectedConditions.elementToBeClickable(By.xpath(
@@ -210,12 +231,18 @@ public class GoogleGroupsPage {
 
     private void clickButtonContaining(String en, String ru) {
         By btn = By.xpath(
-                "//button[contains(.,'" + en + "') or contains(.,'" + ru + "')]"
-                        + " | //*[@role='button'][contains(.,'" + en + "') or contains(.,'" + ru + "')]"
+                "//div[@role='button' and .//span[text()='" + en + "' or text()='" + ru + "']]"
+                        + " | //button[contains(.,'" + en + "') or contains(.,'" + ru + "')]"
         );
-        wait.until(ExpectedConditions.elementToBeClickable(btn)).click();
-    }
 
+        WebElement element = wait.until(ExpectedConditions.presenceOfElementLocated(btn));
+
+        try {
+            wait.until(ExpectedConditions.elementToBeClickable(element)).click();
+        } catch (Exception e) {
+            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", element);
+        }
+    }
     public void composeNewTopic(String subject, String body) {
         wait.until(ExpectedConditions.elementToBeClickable(NEW_TOPIC)).click();
         WebDriverWait w = new WebDriverWait(driver, Duration.ofSeconds(20));

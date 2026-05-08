@@ -148,11 +148,16 @@ public class GoogleGroupsChecklistTest {
                 "Для присоединения укажите TEST_PUBLIC_GROUP_URL или -DtestPublicGroupUrl"
         );
         groups.openGroupUrl(Credentials.publicGroupUrl());
+
         groups.clickJoinGroup();
-        Assertions.assertTrue(
-                driver.getPageSource().length() > 100,
-                "Страница группы после Join должна отображаться"
-        );
+
+        boolean isJoined = driver.getPageSource().contains("New conversation")
+                || driver.getPageSource().contains("Новая тема")
+                || driver.getPageSource().contains("My membership")
+                || driver.getPageSource().contains("Моё участие")
+                || driver.getPageSource().contains("Настройки");
+
+        Assertions.assertTrue(isJoined, "К группе надо уметь присоединяться!");
     }
 
     @Test
