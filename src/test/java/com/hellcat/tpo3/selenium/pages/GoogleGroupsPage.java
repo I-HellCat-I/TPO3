@@ -1,0 +1,287 @@
+package com.hellcat.tpo3.selenium.pages;
+
+import org.openqa.selenium.By;
+import org.openqa.selenium.Keys;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.WebDriverWait;
+
+import java.time.Duration;
+import java.util.List;
+
+/**
+ * Действия на groups.google.com после/во время входа. Все локаторы — XPath.
+ */
+public class GoogleGroupsPage {
+
+    private final WebDriver driver;
+    private final WebDriverWait wait;
+
+    public GoogleGroupsPage(WebDriver driver, WebDriverWait wait) {
+        this.driver = driver;
+        this.wait = wait;
+    }
+
+    private static final By SIGN_IN = By.xpath(
+            "//a[contains(.,'Sign in') or contains(.,'Войти')]"
+    );
+    private static final By MY_GROUPS = By.xpath(
+            "//a[contains(.,'My groups') or contains(.,'Мои группы')]"
+    );
+    private static final By STARRED_GROUPS = By.xpath(
+            "//a[contains(.,'Starred') or contains(.,'Избран')]"
+    );
+    private static final By PROFILE_AVATAR = By.xpath(
+            "//a[contains(@aria-label,'Google Account') or contains(@aria-label,'Аккаунт Google')]"
+                    + " | //img[contains(@src,'googleusercontent.com')]/ancestor::a[1]"
+                    + " | //header//button[contains(@aria-label,'Account') or contains(@aria-label,'аккаунт')]"
+    );
+    private static final By SIGN_OUT = By.xpath(
+            "//*[contains(text(),'Sign out') or contains(text(),'Выйти')]"
+    );
+    private static final By SEARCH_INPUT = By.xpath(
+            "//input[@type='search' or contains(@aria-label,'Search') or contains(@aria-label,'Поиск') "
+                    + "or contains(@placeholder,'Search') or contains(@placeholder,'Поиск')]"
+    );
+    private static final By STAR_ROW_BUTTON = By.xpath(
+            "//*[(self::button or self::div[@role='button']) and "
+                    + "(contains(@aria-label,'Star') or contains(@aria-label,'Избран') or @data-tooltip='Star')]"
+    );
+    private static final By JOIN_BUTTON = By.xpath(
+            "//button[contains(.,'Join group') or contains(.,'Присоединиться')]"
+                    + "|//*[@role='button'][contains(.,'Join') or contains(.,'Присоедин')]"
+    );
+    private static final By LEAVE_GROUP = By.xpath(
+            "//*[contains(text(),'Leave group') or contains(text(),'Покинуть группу')]"
+    );
+    private static final By MEMBERSHIP_MENU = By.xpath(
+            "//*[contains(@aria-label,'membership') or contains(@aria-label,'участ') "
+                    + "or contains(text(),'My membership') or contains(text(),'Моё участие')]"
+    );
+    private static final By CREATE_GROUP = By.xpath(
+            "//a[contains(.,'Create group') or contains(.,'Создать группу')]"
+                    + " | //button[contains(.,'Create group') or contains(.,'Создать группу')]"
+    );
+    private static final By NEW_TOPIC = By.xpath(
+            "//*[contains(text(),'New conversation') or contains(text(),'Новая тема') or contains(.,'New topic')]"
+                    + "[self::a or self::button or self::div[@role='button']]"
+    );
+
+    public boolean isSignInVisible() {
+        return !driver.findElements(SIGN_IN).isEmpty();
+    }
+
+    public void waitForGroupsShell() {
+        wait.until(ExpectedConditions.or(
+                ExpectedConditions.urlContains("groups.google.com"),
+                ExpectedConditions.presenceOfElementLocated(MY_GROUPS)
+        ));
+    }
+
+    /** Признак дашборда: пункт «Мои группы» и аватар/меню аккаунта. */
+    public boolean looksLikeLoggedInDashboard() {
+        List<WebElement> nav = driver.findElements(MY_GROUPS);
+        List<WebElement> profile = driver.findElements(PROFILE_AVATAR);
+        return !nav.isEmpty() && !profile.isEmpty();
+    }
+
+    public void openMyGroupsFromSidebar() {
+        wait.until(ExpectedConditions.elementToBeClickable(MY_GROUPS)).click();
+        wait.until(ExpectedConditions.presenceOfElementLocated(
+                By.xpath("//*[contains(text(),'My groups') or contains(text(),'Мои группы')]")
+        ));
+    }
+
+    public void openStarredGroupsFromSidebar() {
+        wait.until(ExpectedConditions.elementToBeClickable(STARRED_GROUPS)).click();
+    }
+
+    /**
+     * Помечает первую доступную группу звёздочкой (если кнопка есть в списке).
+     */
+    public void starFirstListedGroupIfPossible() {
+        List<WebElement> stars = driver.findElements(STAR_ROW_BUTTON);
+        if (!stars.isEmpty()) {
+            stars.get(0).click();
+        }
+    }
+
+    public void searchFromTopBar(String text) {
+        WebDriverWait local = new WebDriverWait(driver, Duration.ofSeconds(15));
+        WebElement field = local.until(ExpectedConditions.elementToBeClickable(SEARCH_INPUT));
+        field.clear();
+        field.sendKeys(text);
+        field.sendKeys(Keys.ENTER);
+    }
+
+    public boolean hasSearchResultsList() {
+        By results = By.xpath(
+                "//*[contains(@role,'list') or contains(@role,'grid')]"
+                        + "//a[contains(@href,'/g/')]"
+        );
+        return !new WebDriverWait(driver, Duration.ofSeconds(15))
+                .until(d -> d.findElements(results)).isEmpty();
+    }
+
+    public boolean showsNoResultsMessage() {
+        By empty = By.xpath(
+                "//*[contains(text(),'No results') or contains(text(),'Ничего не найдено') "
+                        + "or contains(text(),'ничего не найдено') or contains(.,'0 results')]"
+        );
+        return !new WebDriverWait(driver, Duration.ofSeconds(15))
+                .until(d -> d.findElements(empty)).isEmpty();
+    }
+
+    public void openGroupUrl(String url) {
+        driver.get(url);
+        waitForGroupsShell();
+    }
+
+    public void clickJoinGroup() {
+        wait.until(ExpectedConditions.elementToBeClickable(JOIN_BUTTON)).click();
+    }
+
+    public void openMembershipMenuAndLeave() {
+        wait.until(ExpectedConditions.elementToBeClickable(MEMBERSHIP_MENU)).click();
+        wait.until(ExpectedConditions.elementToBeClickable(LEAVE_GROUP)).click();
+        // подтверждение, если появится
+        List<WebElement> confirm = driver.findElements(By.xpath(
+                "//button[contains(.,'Leave') or contains(.,'Покинуть')]"
+        ));
+        if (!confirm.isEmpty()) {
+            confirm.get(confirm.size() - 1).click();
+        }
+    }
+
+    public void startCreateGroupWizard() {
+        wait.until(ExpectedConditions.elementToBeClickable(CREATE_GROUP)).click();
+    }
+
+    public String createGroupMinimalFlow(String displayName, String groupEmailLocalPart, String description) {
+        WebDriverWait w = new WebDriverWait(driver, Duration.ofSeconds(25));
+        WebElement name = w.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
+                "//input[contains(@aria-label,'Name') or contains(@aria-label,'Название') "
+                        + "or contains(@placeholder,'Name') or contains(@placeholder,'Название')]"
+        )));
+        name.clear();
+        name.sendKeys(displayName);
+
+        List<WebElement> emailParts = driver.findElements(By.xpath(
+                "//input[contains(@aria-label,'Group email') or contains(@aria-label,'Адрес') "
+                        + "or contains(@placeholder,'Email')]"
+        ));
+        if (!emailParts.isEmpty()) {
+            WebElement e = emailParts.get(0);
+            e.clear();
+            e.sendKeys(groupEmailLocalPart);
+        }
+
+        List<WebElement> desc = driver.findElements(By.xpath(
+                "//textarea[contains(@aria-label,'Description') or contains(@aria-label,'Описание')]"
+        ));
+        if (!desc.isEmpty()) {
+            desc.get(0).clear();
+            desc.get(0).sendKeys(description);
+            desc.get(0).sendKeys(Keys.TAB);
+        }
+
+        try {
+            Thread.sleep(1000);
+        } catch (InterruptedException ignored) {}
+
+        clickButtonContaining("Next", "Далее");
+
+        WebDriverWait w2 = new WebDriverWait(driver, Duration.ofSeconds(25));
+        w2.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//button[contains(.,'Create') or contains(.,'Создать')]"
+                        + " | //*[@role='button'][contains(.,'Create') or contains(.,'Создать')]"
+        ))).click();
+
+        w.until(ExpectedConditions.or(
+                ExpectedConditions.presenceOfElementLocated(By.xpath(
+                        "//*[contains(text(),'created') or contains(text(),'создана') or contains(text(),'Owner')]"
+                )),
+                ExpectedConditions.urlContains("/g/")
+        ));
+
+        return driver.getCurrentUrl();
+    }
+
+    private void clickButtonContaining(String en, String ru) {
+        By btn = By.xpath(
+                "//button[contains(.,'" + en + "') or contains(.,'" + ru + "')]"
+                        + " | //*[@role='button'][contains(.,'" + en + "') or contains(.,'" + ru + "')]"
+        );
+        wait.until(ExpectedConditions.elementToBeClickable(btn)).click();
+    }
+
+    public void composeNewTopic(String subject, String body) {
+        wait.until(ExpectedConditions.elementToBeClickable(NEW_TOPIC)).click();
+        WebDriverWait w = new WebDriverWait(driver, Duration.ofSeconds(20));
+        WebElement subj = w.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
+                "//input[contains(@aria-label,'Subject') or contains(@placeholder,'Subject') "
+                        + "or contains(@aria-label,'Тема')]"
+        )));
+        subj.sendKeys(subject);
+        WebElement msg = driver.findElement(By.xpath(
+                "//div[@role='textbox' or @contenteditable='true']"
+        ));
+        msg.click();
+        msg.sendKeys(body);
+        WebElement post = driver.findElement(By.xpath(
+                "//button[contains(.,'Post') or contains(.,'Опубликовать')]"
+        ));
+        post.click();
+    }
+
+    public void replyFirstThread(String replyText) {
+        WebElement reply = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//*[self::button or self::a or self::div[@role='button']]"
+                        + "[contains(.,'Reply all') or contains(.,'Ответить') or contains(.,'Reply')]"
+        )));
+        reply.click();
+        WebElement box = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
+                "//div[@role='textbox' or @contenteditable='true']"
+        )));
+        box.sendKeys(replyText);
+        driver.findElement(By.xpath(
+                "//button[contains(.,'Post') or contains(.,'Опубликовать')]"
+        )).click();
+    }
+
+    public void deleteOwnPostViaMoreMenu() {
+        WebElement more = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//*[@role='button' or self::button][contains(@aria-label,'More') "
+                        + "or contains(@aria-label,'Ещё') or contains(.,'More')]"
+        )));
+        more.click();
+        WebElement del = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
+                "//*[contains(text(),'Delete') or contains(text(),'Удалить')]"
+        )));
+        del.click();
+        List<WebElement> confirm = driver.findElements(By.xpath(
+                "//button[contains(.,'Delete') or contains(.,'Удалить')]"
+        ));
+        if (!confirm.isEmpty()) {
+            confirm.get(confirm.size() - 1).click();
+        }
+    }
+
+    public void logoutViaProfileMenu() {
+        wait.until(ExpectedConditions.elementToBeClickable(PROFILE_AVATAR)).click();
+
+        try {
+            WebElement accountFrame = wait.until(ExpectedConditions.presenceOfElementLocated(
+                    By.xpath("//iframe[contains(@name, 'account')]")
+            ));
+            driver.switchTo().frame(accountFrame);
+        } catch (Exception ignored) {
+        }
+
+        By signOutBtn = By.xpath("//*[contains(@href,'Logout') or contains(@href,'logout') or contains(text(),'Sign out') or contains(text(),'Выйти')]");
+        wait.until(ExpectedConditions.elementToBeClickable(signOutBtn)).click();
+
+        driver.switchTo().defaultContent();
+    }
+}
