@@ -26,12 +26,21 @@ public class Utils {
     public void setupDriver() {
         String browser = System.getProperty("browser", "chrome").trim().toLowerCase();
         Duration implicit = Duration.ofSeconds(1);
-        Duration waitDuration = Duration.ofSeconds(35);
+        Duration waitDuration = Duration.ofSeconds(5);
 
         if ("firefox".equals(browser)) {
             WebDriverManager.firefoxdriver().setup();
             FirefoxOptions options = new FirefoxOptions();
             options.addArguments("-width", "1280", "-height", "900");
+            options.addPreference("dom.webdriver.enabled", false);
+            options.addPreference("useAutomationExtension", false);
+
+            String userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:125.0) Gecko/20100101 Firefox/125.0";
+            options.addPreference("general.useragent.override", userAgent);
+
+            options.addPreference("media.peerconnection.enabled", false);
+
+            options.addPreference("intl.accept_languages", "ru-RU, ru, en-US, en");
             String firefoxBinary = System.getProperty("firefox.binary");
             if (firefoxBinary == null || firefoxBinary.isBlank()) {
                 // На некоторых окружениях передача -D... с точками через PowerShell парсится криво,
@@ -52,7 +61,7 @@ public class Utils {
             options.setExperimentalOption("useAutomationExtension", false);
 
             options.addArguments("--disable-blink-features=AutomationControlled");
-            options.addArguments("--window-size=1280,900");
+            options.addArguments("--window-size=1920,900");
             options.addArguments("--lang=en-US");
 //            try {
 //                Path userDataDir = Files.createTempDirectory("selenium-chrome-profile-");

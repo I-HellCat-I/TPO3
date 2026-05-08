@@ -65,8 +65,8 @@ public class GoogleGroupsPage {
                     + " | //button[contains(.,'Create group') or contains(.,'Создать группу')]"
     );
     private static final By NEW_TOPIC = By.xpath(
-            "//*[contains(text(),'New conversation') or contains(text(),'Новая тема') or contains(.,'New topic')]"
-                    + "[self::a or self::button or self::div[@role='button']]"
+            "//button[contains(.,'Начать обсуждение') or contains(.,'Новая тема') or contains(.,'New conversation')]"
+                    + " | //div[@role='button'][contains(.,'Начать обсуждение') or contains(.,'Новая тема') or contains(.,'New conversation')]"
     );
 
     public boolean isSignInVisible() {
@@ -243,26 +243,51 @@ public class GoogleGroupsPage {
             ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", element);
         }
     }
-    public void composeNewTopic(String subject, String body) {
-        wait.until(ExpectedConditions.elementToBeClickable(NEW_TOPIC)).click();
-        WebDriverWait w = new WebDriverWait(driver, Duration.ofSeconds(20));
+    public void composeNewTopic(String subject, String body) throws InterruptedException {
+        // 1. Атакуем кнопку создания темы
+        WebElement newTopicBtn = wait.until(ExpectedConditions.presenceOfElementLocated(NEW_TOPIC));
+        try {
+            wait.until(ExpectedConditions.elementToBeClickable(newTopicBtn)).click();
+        } catch (Exception e) {
+            System.out.println("Враг активировал силовое поле! Вызываю авиаподдержку (JS Click)!");
+            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", newTopicBtn);
+        }
+
+        WebDriverWait w = new WebDriverWait(driver, Duration.ofSeconds(5));
+
+        // Поле ввода темы (Subject)
         WebElement subj = w.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
                 "//input[contains(@aria-label,'Subject') or contains(@placeholder,'Subject') "
                         + "or contains(@aria-label,'Тема')]"
         )));
         subj.sendKeys(subject);
+
+        // Поле ввода текста (Тело сообщения). Гугл использует div contenteditable
         WebElement msg = driver.findElement(By.xpath(
                 "//div[@role='textbox' or @contenteditable='true']"
         ));
-        msg.click();
+        msg.click(); // Обязательный клик для фокуса
         msg.sendKeys(body);
-        WebElement post = driver.findElement(By.xpath(
-                "//button[contains(.,'Post') or contains(.,'Опубликовать')]"
-        ));
-        post.click();
+        Thread.sleep(150);
+
+        // 3. Финальный выстрел - кнопка "Опубликовать"
+        By sendBtnLoc = By.xpath(
+                "//div[@role='button' and (contains(@aria-label,'Отправить сообщение') or .//span[contains(text(),'Отправить сообщение')])]"
+        );
+
+        WebElement postBtn = w.until(ExpectedConditions.elementToBeClickable(sendBtnLoc));
+
+        try {
+            postBtn.click();
+        } catch (Exception e) {
+            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", postBtn);
+        }
+
+        // Ждем, пока модальное окно закроется и мы вернемся к списку тем
+        wait.until(ExpectedConditions.invisibilityOfElementLocated(sendBtnLoc));
     }
 
-    public void replyFirstThread(String replyText) {
+    public void replyFirstThread(String replyText) throws InterruptedException {
         WebElement reply = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
                 "//*[self::button or self::a or self::div[@role='button']]"
                         + "[contains(.,'Reply all') or contains(.,'Ответить') or contains(.,'Reply')]"
@@ -272,8 +297,9 @@ public class GoogleGroupsPage {
                 "//div[@role='textbox' or @contenteditable='true']"
         )));
         box.sendKeys(replyText);
+        Thread.sleep(167);
         driver.findElement(By.xpath(
-                "//button[contains(.,'Post') or contains(.,'Опубликовать')]"
+                "//button[contains(.,'Post') or contains(.,'Отправить')]"
         )).click();
     }
 
@@ -310,5 +336,97 @@ public class GoogleGroupsPage {
         wait.until(ExpectedConditions.elementToBeClickable(signOutBtn)).click();
 
         driver.switchTo().defaultContent();
+    }
+
+    public void leaveGroupFromMyGroupsList() {
+        By leaveDoorBtn = By.xpath(
+                "(//div[@role='button' and (contains(@aria-label,'Выход из группы') or contains(@aria-label,'Leave group'))])[1]"
+        );
+
+        WebElement doorIcon = wait.until(ExpectedConditions.elementToBeClickable(leaveDoorBtn));
+        doorIcon.click();
+
+        By confirmLeaveBtn = By.xpath(
+                "//div[@role='dialog']//button[contains(.,'leave') or contains(.,'покинуть') or contains(.,'Выйти')]"
+        );
+        wait.until(ExpectedConditions.elementToBeClickable(confirmLeaveBtn)).click();
+        wait.until(ExpectedConditions.invisibilityOfElementLocated(confirmLeaveBtn));
+    }
+
+    public void clickCreateGroupButton() {
+        By finalCreateBtn = By.xpath(
+                "//div[@role='dialog']//div[@role='button'][.//span[contains(text(),'Create group') or contains(text(),'Создать группу')]]"
+        );
+
+        WebDriverWait sniperWait = new WebDriverWait(driver, Duration.ofSeconds(3));
+
+        try {
+            WebElement createBtnElement = sniperWait.until(ExpectedConditions.elementToBeClickable(finalCreateBtn));
+            createBtnElement.click();
+        } catch (Exception e) {
+            WebElement createBtnElement = driver.findElement(finalCreateBtn);
+            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", createBtnElement);
+        }
+    }
+    // --- ПОЛНЫЙ ЦИКЛ СОЗДАНИЯ С ОБХОДОМ КАПЧИ (GRP-03) ---
+    public String createGroupWithCaptchaFlow(String displayName, String groupEmailLocalPart, String description) {
+        WebDriverWait w = new WebDriverWait(driver, Duration.ofSeconds(15));
+
+        WebElement name = w.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
+                "//input[contains(@aria-label,'Name') or contains(@aria-label,'Название')]"
+        )));
+        name.clear();
+        name.sendKeys(displayName);
+
+        List<WebElement> emailParts = driver.findElements(By.xpath(
+                "//input[contains(@aria-label,'Group email') or contains(@aria-label,'Адрес')]"
+        ));
+        if (!emailParts.isEmpty()) {
+            emailParts.get(0).clear();
+            emailParts.get(0).sendKeys(groupEmailLocalPart);
+        }
+
+        // 2. Жмем первый "Далее"
+        clickButtonContaining("Next", "Далее");
+
+        // 3. Жмем второй "Далее" (Настройки конфиденциальности)
+        try { Thread.sleep(1332); } catch (InterruptedException ignored) {}
+        clickButtonContaining("Next", "Далее");
+
+        // 4. Жмем "Создать группу" первый раз
+        clickCreateGroupButton();
+
+        // 5. ВСТРЕЧА С КАПЧЕЙ (МИННОЕ ПОЛЕ!)
+        try {
+            WebElement captchaFrame = new WebDriverWait(driver, Duration.ofSeconds(5))
+                    .until(ExpectedConditions.presenceOfElementLocated(By.xpath("//iframe[contains(@src, 'recaptcha')]")));
+            driver.switchTo().frame(captchaFrame);
+
+            // Кликаем по галочке "Я не робот" (твой id="recaptcha-anchor")
+            WebElement captchaBox = w.until(ExpectedConditions.elementToBeClickable(By.id("recaptcha-anchor")));
+            new WebDriverWait(driver, Duration.ofSeconds(25))
+                    .until(ExpectedConditions.attributeToBe(captchaBox, "aria-checked", "true"));
+
+            driver.switchTo().defaultContent(); // Возвращаемся на главную страницу
+        } catch (Exception e) {
+            driver.switchTo().defaultContent();
+        }
+
+        // 6. Жмем "Создать группу" ВТОРОЙ РАЗ (после капчи Гугл часто требует это)
+        try {
+            clickCreateGroupButton();
+        } catch (Exception ignored) {}
+
+        try {
+            By goToGroupBtn = By.xpath("//*[contains(text(),'Перейти в группу') or contains(text(),'Go to group')]");
+            w.until(ExpectedConditions.elementToBeClickable(goToGroupBtn)).click();
+        } catch (Exception ignored) {
+
+        }
+
+
+        // Убеждаемся, что мы внутри созданной группы
+        w.until(ExpectedConditions.urlContains("/g/"));
+        return driver.getCurrentUrl();
     }
 }
