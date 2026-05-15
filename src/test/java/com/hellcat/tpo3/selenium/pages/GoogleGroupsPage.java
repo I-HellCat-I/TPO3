@@ -251,28 +251,42 @@ public class GoogleGroupsPage {
         WebElement firstThread = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
                 "(//a[contains(@href, '/c/')])[1]"
         )));
-        clickElement(firstThread);
+        try {
+            localWait.until(ExpectedConditions.elementToBeClickable(firstThread)).click();
+        } catch (Exception e) {
+            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", firstThread);
+        }
 
         try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
 
-        // 2. Жмем на корзину у последнего сообщения
+        // 2. Ищем иконку корзины (Удалить) напрямую (с учетом jsname="nUV0Pd" из вашего HTML). Берем последнюю корзину в списке (ваше последнее сообщение)
         WebElement directDelete = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
-                "(//div[@role='button' and (contains(@aria-label, 'Удалить') or contains(@aria-label, 'Delete') or contains(@data-tooltip, 'Удалить') or contains(@data-tooltip, 'Delete'))])[last()]"
+                "(//div[@role='button' and (@jsname='nUV0Pd' or contains(@aria-label, 'Удалить') or contains(@aria-label, 'Delete') or contains(@data-tooltip, 'Удалить') or contains(@data-tooltip, 'Delete'))])[last()]"
         )));
-        clickElement(directDelete);
+
+        // Гугл любит прятать корзину, пока на нее не наведешь мышь. JS-клик обходит это!
+        try {
+            localWait.until(ExpectedConditions.elementToBeClickable(directDelete)).click();
+        } catch (Exception e) {
+            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", directDelete);
+        }
 
         try { Thread.sleep(500); } catch (InterruptedException ignored) {}
 
-        // 3. Ищем окно с role='alertdialog' (по вашему коду) и жмем на ОК по атрибуту data-id="EBS5u"
-        WebElement confirm = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
-                "//div[@role='alertdialog' or @role='dialog']//div[@role='button' and (//span[contains(text(),'ОК') or contains(text(),'OK')])]"
-        )));
+        // 3. Подтверждаем удаление в модальном окне
+        By confirmLeaveBtn = By.xpath(
+                "//div[@role='alertdialog' or @role='dialog']//div[@role='button' and (@data-id='EBS5u' or .//span[contains(text(),'Leave') or contains(text(),'Покинуть') or contains(text(),'Выйти') or contains(text(),'Выход') or contains(text(),'Yes') or contains(text(),'Да')])]"
+        );
+        WebElement confirm = localWait.until(ExpectedConditions.presenceOfElementLocated(confirmLeaveBtn));
+        try {
+            clickElement(confirm);
+            localWait.until(ExpectedConditions.invisibilityOfElementLocated(confirmLeaveBtn));
+        } catch (Exception e) {
+            clickButtonContaining("Ok", "Ок");
+            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", confirm);
+        }
 
-        // Пробиваем окно мощным кликом
-        clickElement(confirm);
-
-        // Ждем пока алерт исчезнет
-        localWait.until(ExpectedConditions.not(ExpectedConditions.urlContains("/c/")));
+        localWait.until(ExpectedConditions.invisibilityOfElementLocated(By.xpath("//div[@role='alertdialog']")));
         try { Thread.sleep(1000); } catch (InterruptedException ignored) {}
     }
 
@@ -294,38 +308,59 @@ public class GoogleGroupsPage {
     public void leaveGroupFromMembershipSettings() {
         WebDriverWait localWait = new WebDriverWait(driver, Duration.ofSeconds(10));
 
+        // Строго по вашему HTML-коду ищем кнопку "Выход из группы"
         By leaveGroupBtnDirect = By.xpath(
                 "//div[@role='button' and (contains(@aria-label, 'Выход из группы') or contains(@aria-label, 'Leave group') or .//span[contains(text(), 'Выход из группы') or contains(text(), 'Leave group')]) ]"
         );
 
         List<WebElement> directLeaveBtns = driver.findElements(leaveGroupBtnDirect);
 
-        if (!directLeaveBtns.isEmpty() && directLeaveBtns.getFirst().isDisplayed()) {
-            clickElement(directLeaveBtns.getFirst());
+        // 1. Проверяем, есть ли кнопка прямо на странице (бывает в новом дизайне)
+        if (!directLeaveBtns.isEmpty() && directLeaveBtns.get(0).isDisplayed()) {
+            WebElement leave = directLeaveBtns.get(0);
+            try {
+                localWait.until(ExpectedConditions.elementToBeClickable(leave)).click();
+            } catch (Exception e) {
+                ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", leave);
+            }
         } else {
+            // 2. Иначе открываем меню "Моё участие" (стандартный сценарий)
             By membershipLink = By.xpath(
                     "//a[contains(@href, '/membership') or contains(.,'My membership') or contains(.,'Моё участие') or contains(.,'Настройки моего участия')]"
                             + " | //div[@role='button'][contains(.,'My membership') or contains(.,'Моё участие')]"
             );
             WebElement menu = localWait.until(ExpectedConditions.presenceOfElementLocated(membershipLink));
-            clickElement(menu);
+            try {
+                localWait.until(ExpectedConditions.elementToBeClickable(menu)).click();
+            } catch (Exception e) {
+                ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", menu);
+            }
 
             try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
 
             WebElement leave = localWait.until(ExpectedConditions.presenceOfElementLocated(leaveGroupBtnDirect));
-            clickElement(leave);
+            try {
+                localWait.until(ExpectedConditions.elementToBeClickable(leave)).click();
+            } catch (Exception e) {
+                ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", leave);
+            }
         }
 
-        // Тут тоже может быть alertdialog
+        // Подтверждение выхода в модальном окне
         By confirmLeaveBtn = By.xpath(
-                "//div[@role='alertdialog' or @role='dialog']//button[//span[contains(text(),'Да, покинуть') or contains(text(),'покинуть') or contains(text(),'Выйти') or contains(text(),'Выход') or contains(text(),'Yes') or contains(text(),'Да')]]"
+                "//div[@role='dialog']//button[contains(.,'Leave') or contains(.,'Покинуть') or contains(.,'Выйти') or contains(.,'Выход') or contains(.,'Yes') or contains(.,'Да')]"
+                        + " | //div[@role='dialog']//div[@role='button'][contains(.,'Leave') or contains(.,'Покинуть') or contains(.,'Выйти') or contains(.,'Выход') or contains(.,'Yes') or contains(.,'Да')]"
         );
         try {
             WebElement confirm = localWait.until(ExpectedConditions.presenceOfElementLocated(confirmLeaveBtn));
-            clickElement(confirm);
-
+            try {
+                localWait.until(ExpectedConditions.elementToBeClickable(confirm)).click();
+            } catch (Exception e) {
+                ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", confirm);
+            }
             localWait.until(ExpectedConditions.invisibilityOfElementLocated(confirmLeaveBtn));
         } catch (Exception ignored) {
+            // Диалог мог не появиться - Гугл часто кикает сразу
         }
     }
 

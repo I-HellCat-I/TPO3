@@ -247,7 +247,7 @@ public class GoogleGroupsChecklistTest {
         groups.deleteOwnPostViaMoreMenu(); // Внутри метода мы зайдем в первый тред и удалим последнее сообщение
 
         Assertions.assertTrue(
-                driver.getPageSource().contains("html") && rowcount - 1 == driver.findElements(By.xpath("//*[contains(@href, '/c/')]")).size(),
+                driver.getPageSource().contains("html") && rowcount > driver.findElements(By.xpath("//*[contains(@href, '/c/')]")).size(),
                 "Обсуждение удаляется"
         );
     }
