@@ -257,7 +257,7 @@ public class GoogleGroupsPage {
 
         // 2. Жмем на корзину у последнего сообщения
         WebElement directDelete = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
-                "(//div[@role='button' and (@jsname='nUV0Pd' or contains(@aria-label, 'Удалить') or contains(@aria-label, 'Delete') or contains(@data-tooltip, 'Удалить') or contains(@data-tooltip, 'Delete'))])[last()]"
+                "(//div[@role='button' and (contains(@aria-label, 'Удалить') or contains(@aria-label, 'Delete') or contains(@data-tooltip, 'Удалить') or contains(@data-tooltip, 'Delete'))])[last()]"
         )));
         clickElement(directDelete);
 
@@ -265,7 +265,7 @@ public class GoogleGroupsPage {
 
         // 3. Ищем окно с role='alertdialog' (по вашему коду) и жмем на ОК по атрибуту data-id="EBS5u"
         WebElement confirm = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
-                "//div[@role='alertdialog' or @role='dialog']//div[@role='button' and (@data-id='EBS5u' or .//span[contains(text(),'ОК') or contains(text(),'OK')])]"
+                "//div[@role='alertdialog' or @role='dialog']//div[@role='button' and (//span[contains(text(),'ОК') or contains(text(),'OK')])]"
         )));
 
         // Пробиваем окно мощным кликом
@@ -318,7 +318,7 @@ public class GoogleGroupsPage {
 
         // Тут тоже может быть alertdialog
         By confirmLeaveBtn = By.xpath(
-                "//div[@role='alertdialog' or @role='dialog']//div[@role='button' and (@data-id='EBS5u' or .//span[contains(text(),'Leave') or contains(text(),'Покинуть') or contains(text(),'Выйти') or contains(text(),'Выход') or contains(text(),'Yes') or contains(text(),'Да')])]"
+                "//div[@role='alertdialog' or @role='dialog']//button[//span[contains(text(),'Да, покинуть') or contains(text(),'покинуть') or contains(text(),'Выйти') or contains(text(),'Выход') or contains(text(),'Yes') or contains(text(),'Да')]]"
         );
         try {
             WebElement confirm = localWait.until(ExpectedConditions.presenceOfElementLocated(confirmLeaveBtn));
