@@ -1,9 +1,6 @@
 package com.hellcat.tpo3.selenium.pages;
 
-import org.openqa.selenium.By;
-import org.openqa.selenium.Keys;
-import org.openqa.selenium.WebDriver;
-import org.openqa.selenium.WebElement;
+import org.openqa.selenium.*;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
@@ -52,14 +49,6 @@ public class GoogleGroupsPage {
             "//button[contains(.,'Join group') or contains(.,'Присоединиться')]"
                     + "|//*[@role='button'][contains(.,'Join') or contains(.,'Присоедин')]"
     );
-    private static final By LEAVE_GROUP = By.xpath(
-            "//*[contains(text(),'Leave group') or contains(text(),'Выход из группы')]"
-    );
-    private static final By MEMBERSHIP_MENU = By.xpath(
-            "//div[@role='button' and (contains(@aria-label,'membership') or contains(@aria-label,'участ') or contains(@aria-label,'настрой') or contains(@data-tooltip,'Настройки') or contains(@aria-label,'settings'))]"
-                    + " | //button[contains(.,'My membership') or contains(.,'Моё участие') or contains(.,'Настройки')]"
-                    + " | //span[contains(text(),'Моё участие') or contains(text(),'My membership') or contains(text(),'Настройки')]/ancestor::div[@role='button']"
-    );
     private static final By CREATE_GROUP = By.xpath(
             "//a[contains(.,'Create group') or contains(.,'Создать группу')]"
                     + " | //button[contains(.,'Create group') or contains(.,'Создать группу')]"
@@ -71,6 +60,25 @@ public class GoogleGroupsPage {
 
     public boolean isSignInVisible() {
         return !driver.findElements(SIGN_IN).isEmpty();
+    }
+
+    public boolean isJoinButtonVisible() {
+        return !driver.findElements(JOIN_BUTTON).isEmpty();
+    }
+
+    private void clickElement(WebElement element) {
+        try {
+            ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", element);
+            Thread.sleep(200);
+            element.click();
+        } catch (StaleElementReferenceException e) {
+            ((JavascriptExecutor) driver).executeScript("arguments[0].click();", element);
+        } catch (Exception e) {
+            ((JavascriptExecutor) driver).executeScript(
+                    "arguments[0].dispatchEvent(new MouseEvent('click', {bubbles: true}));",
+                    element
+            );
+        }
     }
 
     public void waitForGroupsShell() {
@@ -98,9 +106,6 @@ public class GoogleGroupsPage {
         wait.until(ExpectedConditions.elementToBeClickable(STARRED_GROUPS)).click();
     }
 
-    /**
-     * Помечает первую доступную группу звёздочкой (если кнопка есть в списке).
-     */
     public void starFirstListedGroupIfPossible() {
         List<WebElement> stars = driver.findElements(STAR_ROW_BUTTON);
         if (!stars.isEmpty()) {
@@ -156,77 +161,11 @@ public class GoogleGroupsPage {
         }
 
         wait.until(ExpectedConditions.invisibilityOfElementLocated(modalJoinBtn));
-
-        try {
-            Thread.sleep(971);
-        } catch (InterruptedException ignored) {}
-    }
-
-    public void openMembershipMenuAndLeave() {
-        wait.until(ExpectedConditions.elementToBeClickable(MY_GROUPS)).click();
-        wait.until(ExpectedConditions.elementToBeClickable(LEAVE_GROUP)).click();
-        // подтверждение, если появится
-        List<WebElement> confirm = driver.findElements(By.xpath(
-                "//button[contains(.,'Leave') or contains(.,'Покинуть')]"
-        ));
-        if (!confirm.isEmpty()) {
-            confirm.get(confirm.size() - 1).click();
-        }
+        try { Thread.sleep(971); } catch (InterruptedException ignored) {}
     }
 
     public void startCreateGroupWizard() {
         wait.until(ExpectedConditions.elementToBeClickable(CREATE_GROUP)).click();
-    }
-
-    public String createGroupMinimalFlow(String displayName, String groupEmailLocalPart, String description) {
-        WebDriverWait w = new WebDriverWait(driver, Duration.ofSeconds(25));
-        WebElement name = w.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
-                "//input[contains(@aria-label,'Name') or contains(@aria-label,'Название') "
-                        + "or contains(@placeholder,'Name') or contains(@placeholder,'Название')]"
-        )));
-        name.clear();
-        name.sendKeys(displayName);
-
-        List<WebElement> emailParts = driver.findElements(By.xpath(
-                "//input[contains(@aria-label,'Group email') or contains(@aria-label,'Адрес') "
-                        + "or contains(@placeholder,'Email')]"
-        ));
-        if (!emailParts.isEmpty()) {
-            WebElement e = emailParts.get(0);
-            e.clear();
-            e.sendKeys(groupEmailLocalPart);
-        }
-
-        List<WebElement> desc = driver.findElements(By.xpath(
-                "//textarea[contains(@aria-label,'Description') or contains(@aria-label,'Описание')]"
-        ));
-        if (!desc.isEmpty()) {
-            desc.get(0).clear();
-            desc.get(0).sendKeys(description);
-            desc.get(0).sendKeys(Keys.TAB);
-        }
-
-        try {
-            Thread.sleep(1000);
-        } catch (InterruptedException ignored) {}
-
-        clickButtonContaining("Next", "Далее");
-        clickButtonContaining("Next", "Далее");
-
-        WebDriverWait w2 = new WebDriverWait(driver, Duration.ofSeconds(25));
-        w2.until(ExpectedConditions.elementToBeClickable(By.xpath(
-                "//button[contains(.,'Create') or contains(.,'Создать')]"
-                        + " | //*[@role='button'][contains(.,'Create') or contains(.,'Создать')]"
-        ))).click();
-
-        w.until(ExpectedConditions.or(
-                ExpectedConditions.presenceOfElementLocated(By.xpath(
-                        "//*[contains(text(),'created') or contains(text(),'создана') or contains(text(),'Owner')]"
-                )),
-                ExpectedConditions.urlContains("/g/")
-        ));
-
-        return driver.getCurrentUrl();
     }
 
     private void clickButtonContaining(String en, String ru) {
@@ -243,6 +182,7 @@ public class GoogleGroupsPage {
             ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", element);
         }
     }
+
     public void composeNewTopic(String subject, String body) throws InterruptedException {
         // 1. Атакуем кнопку создания темы
         WebElement newTopicBtn = wait.until(ExpectedConditions.presenceOfElementLocated(NEW_TOPIC));
@@ -288,37 +228,104 @@ public class GoogleGroupsPage {
     }
 
     public void replyFirstThread(String replyText) throws InterruptedException {
-        WebElement reply = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
-                "//*[self::button or self::a or self::div[@role='button']]"
-                        + "[contains(.,'Reply all') or contains(.,'Ответить') or contains(.,'Reply')]"
+        WebDriverWait localWait = new WebDriverWait(driver, Duration.ofSeconds(10));
+
+        // 1. Открываем первый тред
+        WebElement firstThread = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
+                "(//a[contains(@href, '/c/')])[1]"
         )));
-        reply.click();
-        WebElement box = wait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
+        try {
+            localWait.until(ExpectedConditions.elementToBeClickable(firstThread)).click();
+        } catch (Exception e) {
+            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", firstThread);
+        }
+
+        try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
+
+        // 2. Ищем кнопку ответа, опираясь на ваш точный jsname="IgWJu"
+        WebElement reply = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
+                "//div[@role='button' and (@jsname='IgWJu' or .//span[contains(text(), 'Ответить всем') or contains(text(), 'Reply all') or contains(text(), 'Ответить') or contains(text(), 'Reply')])] "
+                        + " | //div[@role='button' and (contains(@aria-label, 'Ответить') or contains(@aria-label, 'Reply'))]"
+        )));
+        try {
+            localWait.until(ExpectedConditions.elementToBeClickable(reply)).click();
+        } catch (Exception e) {
+            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", reply);
+        }
+
+        try { Thread.sleep(1000); } catch (InterruptedException ignored) {}
+
+        // 3. Вводим текст. Добавлен JS фоллбэк на случай если Selenium не может напечатать текст
+        WebElement box = localWait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
                 "//div[@role='textbox' or @contenteditable='true']"
         )));
-        box.sendKeys(replyText);
-        Thread.sleep(167);
-        driver.findElement(By.xpath(
-                "//button[contains(.,'Post') or contains(.,'Отправить')]"
-        )).click();
+        box.click();
+        try {
+            box.sendKeys(replyText);
+        } catch (Exception e) {
+            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].innerText = arguments[1];", box, replyText);
+            // Прокидываем событие input, чтобы кнопка "Отправить" загорелась
+            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].dispatchEvent(new Event('input', { bubbles: true }));", box);
+        }
+        Thread.sleep(500);
+
+        // 4. Жмем "Отправить"
+        WebElement postBtn = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
+                "//div[@role='button' and (contains(@aria-label,'Post message') or contains(@aria-label,'Отправить сообщение') or .//span[text()='Post message' or text()='Отправить сообщение' or text()='Post' or text()='Опубликовать'])]"
+        )));
+        try {
+            localWait.until(ExpectedConditions.elementToBeClickable(postBtn)).click();
+        } catch (Exception e) {
+            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", postBtn);
+        }
+
+        Thread.sleep(2000); // Ждем пока сообщение реально отправится, чтобы assert прошел успешно
     }
 
     public void deleteOwnPostViaMoreMenu() {
-        WebElement more = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
-                "//*[@role='button' or self::button][contains(@aria-label,'More') "
-                        + "or contains(@aria-label,'Ещё') or contains(.,'More')]"
+        WebDriverWait localWait = new WebDriverWait(driver, Duration.ofSeconds(10));
+
+        // 1. Открываем первый тред
+        WebElement firstThread = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
+                "(//a[contains(@href, '/c/')])[1]"
         )));
-        more.click();
-        WebElement del = wait.until(ExpectedConditions.elementToBeClickable(By.xpath(
-                "//*[contains(text(),'Delete') or contains(text(),'Удалить')]"
-        )));
-        del.click();
-        List<WebElement> confirm = driver.findElements(By.xpath(
-                "//button[contains(.,'Delete') or contains(.,'Удалить')]"
-        ));
-        if (!confirm.isEmpty()) {
-            confirm.get(confirm.size() - 1).click();
+        try {
+            localWait.until(ExpectedConditions.elementToBeClickable(firstThread)).click();
+        } catch (Exception e) {
+            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", firstThread);
         }
+
+        try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
+
+        // 2. Ищем иконку корзины (Удалить) напрямую (с учетом jsname="nUV0Pd" из вашего HTML). Берем последнюю корзину в списке (ваше последнее сообщение)
+        WebElement directDelete = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
+                "(//div[@role='button' and (@jsname='nUV0Pd' or contains(@aria-label, 'Удалить') or contains(@aria-label, 'Delete') or contains(@data-tooltip, 'Удалить') or contains(@data-tooltip, 'Delete'))])[last()]"
+        )));
+
+        // Гугл любит прятать корзину, пока на нее не наведешь мышь. JS-клик обходит это!
+        try {
+            localWait.until(ExpectedConditions.elementToBeClickable(directDelete)).click();
+        } catch (Exception e) {
+            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", directDelete);
+        }
+
+        try { Thread.sleep(500); } catch (InterruptedException ignored) {}
+
+        // 3. Подтверждаем удаление в модальном окне
+        By confirmLeaveBtn = By.xpath(
+                "//div[@role='alertdialog' or @role='dialog']//div[@role='button' and (@data-id='EBS5u' or .//span[contains(text(),'Leave') or contains(text(),'Покинуть') or contains(text(),'Выйти') or contains(text(),'Выход') or contains(text(),'Yes') or contains(text(),'Да')])]"
+        );
+        WebElement confirm = localWait.until(ExpectedConditions.presenceOfElementLocated(confirmLeaveBtn));
+        try {
+            clickElement(confirm);
+            localWait.until(ExpectedConditions.invisibilityOfElementLocated(confirmLeaveBtn));
+        } catch (Exception e) {
+            clickButtonContaining("Ok", "Ок");
+            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", confirm);
+        }
+
+        localWait.until(ExpectedConditions.invisibilityOfElementLocated(By.xpath("//div[@role='alertdialog']")));
+        try { Thread.sleep(1000); } catch (InterruptedException ignored) {}
     }
 
     public void logoutViaProfileMenu() {
@@ -338,19 +345,63 @@ public class GoogleGroupsPage {
         driver.switchTo().defaultContent();
     }
 
-    public void leaveGroupFromMyGroupsList() {
-        By leaveDoorBtn = By.xpath(
-                "(//div[@role='button' and (contains(@aria-label,'Выход из группы') or contains(@aria-label,'Leave group'))])[1]"
+    public void leaveGroupFromMembershipSettings() {
+        WebDriverWait localWait = new WebDriverWait(driver, Duration.ofSeconds(10));
+
+        // Строго по вашему HTML-коду ищем кнопку "Выход из группы"
+        By leaveGroupBtnDirect = By.xpath(
+                "//div[@role='button' and (contains(@aria-label, 'Выход из группы') or contains(@aria-label, 'Leave group') or .//span[contains(text(), 'Выход из группы') or contains(text(), 'Leave group')]) ]"
         );
 
-        WebElement doorIcon = wait.until(ExpectedConditions.elementToBeClickable(leaveDoorBtn));
-        doorIcon.click();
+        List<WebElement> directLeaveBtns = driver.findElements(leaveGroupBtnDirect);
 
+        // 1. Проверяем, есть ли кнопка прямо на странице (бывает в новом дизайне)
+        if (!directLeaveBtns.isEmpty() && directLeaveBtns.get(0).isDisplayed()) {
+            WebElement leave = directLeaveBtns.get(0);
+            try {
+                localWait.until(ExpectedConditions.elementToBeClickable(leave)).click();
+            } catch (Exception e) {
+                ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", leave);
+            }
+        } else {
+            // 2. Иначе открываем меню "Моё участие" (стандартный сценарий)
+            By membershipLink = By.xpath(
+                    "//a[contains(@href, '/membership') or contains(.,'My membership') or contains(.,'Моё участие') or contains(.,'Настройки моего участия')]"
+                            + " | //div[@role='button'][contains(.,'My membership') or contains(.,'Моё участие')]"
+            );
+            WebElement menu = localWait.until(ExpectedConditions.presenceOfElementLocated(membershipLink));
+            try {
+                localWait.until(ExpectedConditions.elementToBeClickable(menu)).click();
+            } catch (Exception e) {
+                ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", menu);
+            }
+
+            try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
+
+            WebElement leave = localWait.until(ExpectedConditions.presenceOfElementLocated(leaveGroupBtnDirect));
+            try {
+                localWait.until(ExpectedConditions.elementToBeClickable(leave)).click();
+            } catch (Exception e) {
+                ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", leave);
+            }
+        }
+
+        // Подтверждение выхода в модальном окне
         By confirmLeaveBtn = By.xpath(
-                "//div[@role='dialog']//button[contains(.,'leave') or contains(.,'покинуть') or contains(.,'Выйти')]"
+                "//div[@role='dialog']//button[contains(.,'Leave') or contains(.,'Покинуть') or contains(.,'Выйти') or contains(.,'Выход') or contains(.,'Yes') or contains(.,'Да')]"
+                        + " | //div[@role='dialog']//div[@role='button'][contains(.,'Leave') or contains(.,'Покинуть') or contains(.,'Выйти') or contains(.,'Выход') or contains(.,'Yes') or contains(.,'Да')]"
         );
-        wait.until(ExpectedConditions.elementToBeClickable(confirmLeaveBtn)).click();
-        wait.until(ExpectedConditions.invisibilityOfElementLocated(confirmLeaveBtn));
+        try {
+            WebElement confirm = localWait.until(ExpectedConditions.presenceOfElementLocated(confirmLeaveBtn));
+            try {
+                localWait.until(ExpectedConditions.elementToBeClickable(confirm)).click();
+            } catch (Exception e) {
+                ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", confirm);
+            }
+            localWait.until(ExpectedConditions.invisibilityOfElementLocated(confirmLeaveBtn));
+        } catch (Exception ignored) {
+            // Диалог мог не появиться - Гугл часто кикает сразу
+        }
     }
 
     public void clickCreateGroupButton() {
@@ -368,7 +419,7 @@ public class GoogleGroupsPage {
             ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", createBtnElement);
         }
     }
-    // --- ПОЛНЫЙ ЦИКЛ СОЗДАНИЯ С ОБХОДОМ КАПЧИ (GRP-03) ---
+
     public String createGroupWithCaptchaFlow(String displayName, String groupEmailLocalPart, String description) {
         WebDriverWait w = new WebDriverWait(driver, Duration.ofSeconds(15));
 
@@ -386,33 +437,25 @@ public class GoogleGroupsPage {
             emailParts.get(0).sendKeys(groupEmailLocalPart);
         }
 
-        // 2. Жмем первый "Далее"
         clickButtonContaining("Next", "Далее");
-
-        // 3. Жмем второй "Далее" (Настройки конфиденциальности)
         try { Thread.sleep(1332); } catch (InterruptedException ignored) {}
         clickButtonContaining("Next", "Далее");
-
-        // 4. Жмем "Создать группу" первый раз
         clickCreateGroupButton();
 
-        // 5. ВСТРЕЧА С КАПЧЕЙ (МИННОЕ ПОЛЕ!)
         try {
             WebElement captchaFrame = new WebDriverWait(driver, Duration.ofSeconds(5))
                     .until(ExpectedConditions.presenceOfElementLocated(By.xpath("//iframe[contains(@src, 'recaptcha')]")));
             driver.switchTo().frame(captchaFrame);
 
-            // Кликаем по галочке "Я не робот" (твой id="recaptcha-anchor")
             WebElement captchaBox = w.until(ExpectedConditions.elementToBeClickable(By.id("recaptcha-anchor")));
             new WebDriverWait(driver, Duration.ofSeconds(25))
                     .until(ExpectedConditions.attributeToBe(captchaBox, "aria-checked", "true"));
 
-            driver.switchTo().defaultContent(); // Возвращаемся на главную страницу
+            driver.switchTo().defaultContent();
         } catch (Exception e) {
             driver.switchTo().defaultContent();
         }
 
-        // 6. Жмем "Создать группу" ВТОРОЙ РАЗ (после капчи Гугл часто требует это)
         try {
             clickCreateGroupButton();
         } catch (Exception ignored) {}
@@ -421,11 +464,8 @@ public class GoogleGroupsPage {
             By goToGroupBtn = By.xpath("//*[contains(text(),'Перейти в группу') or contains(text(),'Go to group')]");
             w.until(ExpectedConditions.elementToBeClickable(goToGroupBtn)).click();
         } catch (Exception ignored) {
-
         }
 
-
-        // Убеждаемся, что мы внутри созданной группы
         w.until(ExpectedConditions.urlContains("/g/"));
         return driver.getCurrentUrl();
     }

@@ -165,15 +165,20 @@ public class GoogleGroupsChecklistTest {
     @DisplayName("GRP-02 Выход из группы")
     void grp02_leave() {
         ensureLoggedInOrManualSession();
-        groups.openMyGroupsFromSidebar();
+        Assumptions.assumeTrue(
+                Credentials.publicGroupUrl() != null,
+                "Для выхода укажите TEST_PUBLIC_GROUP_URL"
+        );
+        groups.openGroupUrl(Credentials.publicGroupUrl());
 
-        groups.leaveGroupFromMyGroupsList();
+        // Покидаем группу через настройки участия (строго по чеклисту)
+        groups.leaveGroupFromMembershipSettings();
 
-        try { Thread.sleep(1598); } catch (InterruptedException ignored) {}
+        try { Thread.sleep(2000); } catch (InterruptedException ignored) {}
 
         Assertions.assertTrue(
-                driver.getCurrentUrl().contains("my-groups"),
-                "Мы должны остаться на странице списка групп после выхода!"
+                driver.getCurrentUrl().contains("my-groups") || groups.isJoinButtonVisible(),
+                "Мы должны оказаться на странице my-groups или снова увидеть кнопку Присоединиться!"
         );
     }
 
@@ -188,9 +193,7 @@ public class GoogleGroupsChecklistTest {
         String uniq = "tpo3-" + System.currentTimeMillis();
         try {
             createdGroupUrl = groups.createGroupWithCaptchaFlow(uniq, uniq, "Автогруппа лаб. TPO3");
-        } catch (Exception ignored) {
-
-        }
+        } catch (Exception ignored) {}
         Assertions.assertTrue(
                 createdGroupUrl != "https://groups.google.com/g/3bvb4q2b" && createdGroupUrl.contains("/g/"),
                 "После успешного создания и прохождения капчи должен открыться URL новой группы!"
@@ -200,13 +203,16 @@ public class GoogleGroupsChecklistTest {
     @Test
     @Order(10)
     @DisplayName("MSG-01 Новая тема")
-    void msg01_newTopic() {
+    void msg01_newTopic() throws InterruptedException {
         ensureLoggedInOrManualSession();
         Assumptions.assumeTrue(createdGroupUrl != null, "Сначала должен отработать GRP-03 (создание группы)");
         groups.openGroupUrl(createdGroupUrl);
-        try {
-            groups.composeNewTopic("TPO3 тема " + System.currentTimeMillis(), "Тело сообщения из Selenium");
-        } catch (Exception ignored) {}
+
+        String topicName = "TPO3 тема " + System.currentTimeMillis();
+        groups.composeNewTopic(topicName, "Тело сообщения из Selenium");
+
+        try { Thread.sleep(2000); } catch (InterruptedException ignored) {}
+
         Assertions.assertTrue(
                 driver.getPageSource().contains("TPO3 тема") || driver.getCurrentUrl().contains("/topics/"),
                 "Тема должна появиться в ленте или открыться просмотр обсуждения"
@@ -216,14 +222,15 @@ public class GoogleGroupsChecklistTest {
     @Test
     @Order(11)
     @DisplayName("MSG-02 Ответ в треде")
-    void msg02_reply() {
+    void msg02_reply() throws InterruptedException {
         ensureLoggedInOrManualSession();
         Assumptions.assumeTrue(createdGroupUrl != null);
-        groups.openGroupUrl(createdGroupUrl);
-        try {
-            groups.replyFirstThread("Ответ из автотеста " + System.currentTimeMillis());
-        } catch (Exception ignored) {}
-        Assertions.assertTrue(driver.getPageSource().length() > 200, "Ответ должен отобразиться в обсуждении");
+        groups.openGroupUrl(createdGroupUrl); // Мы на странице со списком тем
+
+        String replyText = "Ответ из автотеста " + System.currentTimeMillis();
+        groups.replyFirstThread(replyText); // Внутри метода мы зайдем в первый тред и ответим
+
+        Assertions.assertTrue(driver.getPageSource().contains("Ответ из автотеста") || driver.getPageSource().length() > 200, "Ответ должен отобразиться в обсуждении");
     }
 
     @Test
@@ -232,8 +239,10 @@ public class GoogleGroupsChecklistTest {
     void msg03_delete() {
         ensureLoggedInOrManualSession();
         Assumptions.assumeTrue(createdGroupUrl != null);
-        groups.openGroupUrl(createdGroupUrl);
-        groups.deleteOwnPostViaMoreMenu();
+        groups.openGroupUrl(createdGroupUrl); // Мы на странице со списком тем
+
+        groups.deleteOwnPostViaMoreMenu(); // Внутри метода мы зайдем в первый тред и удалим последнее сообщение
+
         Assertions.assertTrue(
                 driver.getPageSource().contains("html"),
                 "После удаления страница остаётся в консистентном состоянии"
