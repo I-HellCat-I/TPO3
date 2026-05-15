@@ -11,6 +11,7 @@ import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
+import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
@@ -171,7 +172,6 @@ public class GoogleGroupsChecklistTest {
         );
         groups.openGroupUrl(Credentials.publicGroupUrl());
 
-        // Покидаем группу через настройки участия (строго по чеклисту)
         groups.leaveGroupFromMembershipSettings();
 
         try { Thread.sleep(2000); } catch (InterruptedException ignored) {}
@@ -241,11 +241,13 @@ public class GoogleGroupsChecklistTest {
         Assumptions.assumeTrue(createdGroupUrl != null);
         groups.openGroupUrl(createdGroupUrl); // Мы на странице со списком тем
 
+        int rowcount = driver.findElements(By.xpath("//*[contains(@href, '/c/')]")).size();
+
         groups.deleteOwnPostViaMoreMenu(); // Внутри метода мы зайдем в первый тред и удалим последнее сообщение
 
         Assertions.assertTrue(
-                driver.getPageSource().contains("html"),
-                "После удаления страница остаётся в консистентном состоянии"
+                driver.getPageSource().contains("html") && rowcount - 1 == driver.findElements(By.xpath("//*[contains(@href, '/c/')]")).size(),
+                "Обсуждение удаляется"
         );
     }
 

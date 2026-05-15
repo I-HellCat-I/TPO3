@@ -1,6 +1,11 @@
 package com.hellcat.tpo3.selenium.pages;
 
-import org.openqa.selenium.*;
+import org.openqa.selenium.By;
+import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.Keys;
+import org.openqa.selenium.StaleElementReferenceException;
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
@@ -34,9 +39,6 @@ public class GoogleGroupsPage {
                     + " | //img[contains(@src,'googleusercontent.com')]/ancestor::a[1]"
                     + " | //header//button[contains(@aria-label,'Account') or contains(@aria-label,'аккаунт')]"
     );
-    private static final By SIGN_OUT = By.xpath(
-            "//*[contains(text(),'Sign out') or contains(text(),'Выйти')]"
-    );
     private static final By SEARCH_INPUT = By.xpath(
             "//input[@type='search' or contains(@aria-label,'Search') or contains(@aria-label,'Поиск') "
                     + "or contains(@placeholder,'Search') or contains(@placeholder,'Поиск')]"
@@ -58,14 +60,7 @@ public class GoogleGroupsPage {
                     + " | //div[@role='button'][contains(.,'Начать обсуждение') or contains(.,'Новая тема') or contains(.,'New conversation')]"
     );
 
-    public boolean isSignInVisible() {
-        return !driver.findElements(SIGN_IN).isEmpty();
-    }
-
-    public boolean isJoinButtonVisible() {
-        return !driver.findElements(JOIN_BUTTON).isEmpty();
-    }
-
+    // Универсальный бронебойный клик (ваш метод)
     private void clickElement(WebElement element) {
         try {
             ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", element);
@@ -81,6 +76,14 @@ public class GoogleGroupsPage {
         }
     }
 
+    public boolean isSignInVisible() {
+        return !driver.findElements(SIGN_IN).isEmpty();
+    }
+
+    public boolean isJoinButtonVisible() {
+        return !driver.findElements(JOIN_BUTTON).isEmpty();
+    }
+
     public void waitForGroupsShell() {
         wait.until(ExpectedConditions.or(
                 ExpectedConditions.urlContains("groups.google.com"),
@@ -88,7 +91,6 @@ public class GoogleGroupsPage {
         ));
     }
 
-    /** Признак дашборда: пункт «Мои группы» и аватар/меню аккаунта. */
     public boolean looksLikeLoggedInDashboard() {
         List<WebElement> nav = driver.findElements(MY_GROUPS);
         List<WebElement> profile = driver.findElements(PROFILE_AVATAR);
@@ -109,7 +111,7 @@ public class GoogleGroupsPage {
     public void starFirstListedGroupIfPossible() {
         List<WebElement> stars = driver.findElements(STAR_ROW_BUTTON);
         if (!stars.isEmpty()) {
-            stars.get(0).click();
+            stars.getFirst().click();
         }
     }
 
@@ -153,12 +155,7 @@ public class GoogleGroupsPage {
         );
 
         WebElement confirmBtn = wait.until(ExpectedConditions.visibilityOfElementLocated(modalJoinBtn));
-
-        try {
-            wait.until(ExpectedConditions.elementToBeClickable(confirmBtn)).click();
-        } catch (Exception e) {
-            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", confirmBtn);
-        }
+        clickElement(confirmBtn);
 
         wait.until(ExpectedConditions.invisibilityOfElementLocated(modalJoinBtn));
         try { Thread.sleep(971); } catch (InterruptedException ignored) {}
@@ -175,87 +172,57 @@ public class GoogleGroupsPage {
         );
 
         WebElement element = wait.until(ExpectedConditions.presenceOfElementLocated(btn));
-
-        try {
-            wait.until(ExpectedConditions.elementToBeClickable(element)).click();
-        } catch (Exception e) {
-            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", element);
-        }
+        clickElement(element);
     }
 
+    // --- MSG-01 Новое обсуждение ---
     public void composeNewTopic(String subject, String body) throws InterruptedException {
-        // 1. Атакуем кнопку создания темы
         WebElement newTopicBtn = wait.until(ExpectedConditions.presenceOfElementLocated(NEW_TOPIC));
-        try {
-            wait.until(ExpectedConditions.elementToBeClickable(newTopicBtn)).click();
-        } catch (Exception e) {
-            System.out.println("Враг активировал силовое поле! Вызываю авиаподдержку (JS Click)!");
-            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", newTopicBtn);
-        }
+        clickElement(newTopicBtn);
 
         WebDriverWait w = new WebDriverWait(driver, Duration.ofSeconds(5));
 
-        // Поле ввода темы (Subject)
         WebElement subj = w.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
                 "//input[contains(@aria-label,'Subject') or contains(@placeholder,'Subject') "
                         + "or contains(@aria-label,'Тема')]"
         )));
         subj.sendKeys(subject);
 
-        // Поле ввода текста (Тело сообщения). Гугл использует div contenteditable
         WebElement msg = driver.findElement(By.xpath(
                 "//div[@role='textbox' or @contenteditable='true']"
         ));
-        msg.click(); // Обязательный клик для фокуса
+        msg.click();
         msg.sendKeys(body);
         Thread.sleep(150);
 
-        // 3. Финальный выстрел - кнопка "Опубликовать"
         By sendBtnLoc = By.xpath(
-                "//div[@role='button' and (contains(@aria-label,'Отправить сообщение') or .//span[contains(text(),'Отправить сообщение')])]"
+                "//div[@role='button' and (contains(@aria-label,'Отправить сообщение') or contains(@aria-label,'Post message') or .//span[contains(text(),'Отправить сообщение') or contains(text(),'Post message') or contains(text(),'Опубликовать')])]"
         );
 
         WebElement postBtn = w.until(ExpectedConditions.elementToBeClickable(sendBtnLoc));
-
-        try {
-            postBtn.click();
-        } catch (Exception e) {
-            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", postBtn);
-        }
-
-        // Ждем, пока модальное окно закроется и мы вернемся к списку тем
+        clickElement(postBtn);
         wait.until(ExpectedConditions.invisibilityOfElementLocated(sendBtnLoc));
     }
 
+    // --- MSG-02 Отправка ответа ---
     public void replyFirstThread(String replyText) throws InterruptedException {
         WebDriverWait localWait = new WebDriverWait(driver, Duration.ofSeconds(10));
 
-        // 1. Открываем первый тред
         WebElement firstThread = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
                 "(//a[contains(@href, '/c/')])[1]"
         )));
-        try {
-            localWait.until(ExpectedConditions.elementToBeClickable(firstThread)).click();
-        } catch (Exception e) {
-            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", firstThread);
-        }
+        clickElement(firstThread);
 
         try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
 
-        // 2. Ищем кнопку ответа, опираясь на ваш точный jsname="IgWJu"
         WebElement reply = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
                 "//div[@role='button' and (@jsname='IgWJu' or .//span[contains(text(), 'Ответить всем') or contains(text(), 'Reply all') or contains(text(), 'Ответить') or contains(text(), 'Reply')])] "
                         + " | //div[@role='button' and (contains(@aria-label, 'Ответить') or contains(@aria-label, 'Reply'))]"
         )));
-        try {
-            localWait.until(ExpectedConditions.elementToBeClickable(reply)).click();
-        } catch (Exception e) {
-            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", reply);
-        }
+        clickElement(reply);
 
         try { Thread.sleep(1000); } catch (InterruptedException ignored) {}
 
-        // 3. Вводим текст. Добавлен JS фоллбэк на случай если Selenium не может напечатать текст
         WebElement box = localWait.until(ExpectedConditions.visibilityOfElementLocated(By.xpath(
                 "//div[@role='textbox' or @contenteditable='true']"
         )));
@@ -263,25 +230,20 @@ public class GoogleGroupsPage {
         try {
             box.sendKeys(replyText);
         } catch (Exception e) {
-            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].innerText = arguments[1];", box, replyText);
-            // Прокидываем событие input, чтобы кнопка "Отправить" загорелась
-            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].dispatchEvent(new Event('input', { bubbles: true }));", box);
+            ((JavascriptExecutor) driver).executeScript("arguments[0].innerText = arguments[1];", box, replyText);
+            ((JavascriptExecutor) driver).executeScript("arguments[0].dispatchEvent(new Event('input', { bubbles: true }));", box);
         }
         Thread.sleep(500);
 
-        // 4. Жмем "Отправить"
         WebElement postBtn = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
                 "//div[@role='button' and (contains(@aria-label,'Post message') or contains(@aria-label,'Отправить сообщение') or .//span[text()='Post message' or text()='Отправить сообщение' or text()='Post' or text()='Опубликовать'])]"
         )));
-        try {
-            localWait.until(ExpectedConditions.elementToBeClickable(postBtn)).click();
-        } catch (Exception e) {
-            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", postBtn);
-        }
+        clickElement(postBtn);
 
-        Thread.sleep(2000); // Ждем пока сообщение реально отправится, чтобы assert прошел успешно
+        Thread.sleep(2000);
     }
 
+    // --- MSG-03 Удаление сообщения ---
     public void deleteOwnPostViaMoreMenu() {
         WebDriverWait localWait = new WebDriverWait(driver, Duration.ofSeconds(10));
 
@@ -289,118 +251,81 @@ public class GoogleGroupsPage {
         WebElement firstThread = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
                 "(//a[contains(@href, '/c/')])[1]"
         )));
-        try {
-            localWait.until(ExpectedConditions.elementToBeClickable(firstThread)).click();
-        } catch (Exception e) {
-            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", firstThread);
-        }
+        clickElement(firstThread);
 
         try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
 
-        // 2. Ищем иконку корзины (Удалить) напрямую (с учетом jsname="nUV0Pd" из вашего HTML). Берем последнюю корзину в списке (ваше последнее сообщение)
+        // 2. Жмем на корзину у последнего сообщения
         WebElement directDelete = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
                 "(//div[@role='button' and (@jsname='nUV0Pd' or contains(@aria-label, 'Удалить') or contains(@aria-label, 'Delete') or contains(@data-tooltip, 'Удалить') or contains(@data-tooltip, 'Delete'))])[last()]"
         )));
-
-        // Гугл любит прятать корзину, пока на нее не наведешь мышь. JS-клик обходит это!
-        try {
-            localWait.until(ExpectedConditions.elementToBeClickable(directDelete)).click();
-        } catch (Exception e) {
-            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", directDelete);
-        }
+        clickElement(directDelete);
 
         try { Thread.sleep(500); } catch (InterruptedException ignored) {}
 
-        // 3. Подтверждаем удаление в модальном окне
-        By confirmLeaveBtn = By.xpath(
-                "//div[@role='alertdialog' or @role='dialog']//div[@role='button' and (@data-id='EBS5u' or .//span[contains(text(),'Leave') or contains(text(),'Покинуть') or contains(text(),'Выйти') or contains(text(),'Выход') or contains(text(),'Yes') or contains(text(),'Да')])]"
-        );
-        WebElement confirm = localWait.until(ExpectedConditions.presenceOfElementLocated(confirmLeaveBtn));
-        try {
-            clickElement(confirm);
-            localWait.until(ExpectedConditions.invisibilityOfElementLocated(confirmLeaveBtn));
-        } catch (Exception e) {
-            clickButtonContaining("Ok", "Ок");
-            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", confirm);
-        }
+        // 3. Ищем окно с role='alertdialog' (по вашему коду) и жмем на ОК по атрибуту data-id="EBS5u"
+        WebElement confirm = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
+                "//div[@role='alertdialog' or @role='dialog']//div[@role='button' and (@data-id='EBS5u' or .//span[contains(text(),'ОК') or contains(text(),'OK')])]"
+        )));
 
-        localWait.until(ExpectedConditions.invisibilityOfElementLocated(By.xpath("//div[@role='alertdialog']")));
+        // Пробиваем окно мощным кликом
+        clickElement(confirm);
+
+        // Ждем пока алерт исчезнет
+        localWait.until(ExpectedConditions.not(ExpectedConditions.urlContains("/c/")));
         try { Thread.sleep(1000); } catch (InterruptedException ignored) {}
     }
 
     public void logoutViaProfileMenu() {
         wait.until(ExpectedConditions.elementToBeClickable(PROFILE_AVATAR)).click();
-
         try {
             WebElement accountFrame = wait.until(ExpectedConditions.presenceOfElementLocated(
                     By.xpath("//iframe[contains(@name, 'account')]")
             ));
             driver.switchTo().frame(accountFrame);
-        } catch (Exception ignored) {
-        }
+        } catch (Exception ignored) {}
 
         By signOutBtn = By.xpath("//*[contains(@href,'Logout') or contains(@href,'logout') or contains(text(),'Sign out') or contains(text(),'Выйти')]");
         wait.until(ExpectedConditions.elementToBeClickable(signOutBtn)).click();
-
         driver.switchTo().defaultContent();
     }
 
+    // --- GRP-02 Выход из группы ---
     public void leaveGroupFromMembershipSettings() {
         WebDriverWait localWait = new WebDriverWait(driver, Duration.ofSeconds(10));
 
-        // Строго по вашему HTML-коду ищем кнопку "Выход из группы"
         By leaveGroupBtnDirect = By.xpath(
                 "//div[@role='button' and (contains(@aria-label, 'Выход из группы') or contains(@aria-label, 'Leave group') or .//span[contains(text(), 'Выход из группы') or contains(text(), 'Leave group')]) ]"
         );
 
         List<WebElement> directLeaveBtns = driver.findElements(leaveGroupBtnDirect);
 
-        // 1. Проверяем, есть ли кнопка прямо на странице (бывает в новом дизайне)
-        if (!directLeaveBtns.isEmpty() && directLeaveBtns.get(0).isDisplayed()) {
-            WebElement leave = directLeaveBtns.get(0);
-            try {
-                localWait.until(ExpectedConditions.elementToBeClickable(leave)).click();
-            } catch (Exception e) {
-                ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", leave);
-            }
+        if (!directLeaveBtns.isEmpty() && directLeaveBtns.getFirst().isDisplayed()) {
+            clickElement(directLeaveBtns.getFirst());
         } else {
-            // 2. Иначе открываем меню "Моё участие" (стандартный сценарий)
             By membershipLink = By.xpath(
                     "//a[contains(@href, '/membership') or contains(.,'My membership') or contains(.,'Моё участие') or contains(.,'Настройки моего участия')]"
                             + " | //div[@role='button'][contains(.,'My membership') or contains(.,'Моё участие')]"
             );
             WebElement menu = localWait.until(ExpectedConditions.presenceOfElementLocated(membershipLink));
-            try {
-                localWait.until(ExpectedConditions.elementToBeClickable(menu)).click();
-            } catch (Exception e) {
-                ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", menu);
-            }
+            clickElement(menu);
 
             try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
 
             WebElement leave = localWait.until(ExpectedConditions.presenceOfElementLocated(leaveGroupBtnDirect));
-            try {
-                localWait.until(ExpectedConditions.elementToBeClickable(leave)).click();
-            } catch (Exception e) {
-                ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", leave);
-            }
+            clickElement(leave);
         }
 
-        // Подтверждение выхода в модальном окне
+        // Тут тоже может быть alertdialog
         By confirmLeaveBtn = By.xpath(
-                "//div[@role='dialog']//button[contains(.,'Leave') or contains(.,'Покинуть') or contains(.,'Выйти') or contains(.,'Выход') or contains(.,'Yes') or contains(.,'Да')]"
-                        + " | //div[@role='dialog']//div[@role='button'][contains(.,'Leave') or contains(.,'Покинуть') or contains(.,'Выйти') or contains(.,'Выход') or contains(.,'Yes') or contains(.,'Да')]"
+                "//div[@role='alertdialog' or @role='dialog']//div[@role='button' and (@data-id='EBS5u' or .//span[contains(text(),'Leave') or contains(text(),'Покинуть') or contains(text(),'Выйти') or contains(text(),'Выход') or contains(text(),'Yes') or contains(text(),'Да')])]"
         );
         try {
             WebElement confirm = localWait.until(ExpectedConditions.presenceOfElementLocated(confirmLeaveBtn));
-            try {
-                localWait.until(ExpectedConditions.elementToBeClickable(confirm)).click();
-            } catch (Exception e) {
-                ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", confirm);
-            }
+            clickElement(confirm);
+
             localWait.until(ExpectedConditions.invisibilityOfElementLocated(confirmLeaveBtn));
         } catch (Exception ignored) {
-            // Диалог мог не появиться - Гугл часто кикает сразу
         }
     }
 
@@ -413,10 +338,10 @@ public class GoogleGroupsPage {
 
         try {
             WebElement createBtnElement = sniperWait.until(ExpectedConditions.elementToBeClickable(finalCreateBtn));
-            createBtnElement.click();
+            clickElement(createBtnElement);
         } catch (Exception e) {
             WebElement createBtnElement = driver.findElement(finalCreateBtn);
-            ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", createBtnElement);
+            clickElement(createBtnElement);
         }
     }
 
