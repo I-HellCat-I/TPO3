@@ -26,7 +26,7 @@ public class Utils {
     public void setupDriver() {
         String browser = System.getProperty("browser", "chrome").trim().toLowerCase();
         Duration implicit = Duration.ofSeconds(1);
-        Duration waitDuration = Duration.ofSeconds(5);
+        Duration waitDuration = Duration.ofSeconds(7);
 
         if ("firefox".equals(browser)) {
             WebDriverManager.firefoxdriver().setup();

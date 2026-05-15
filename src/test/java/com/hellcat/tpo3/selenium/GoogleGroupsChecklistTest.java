@@ -183,7 +183,7 @@ public class GoogleGroupsChecklistTest {
         );
     }
 
-    //@Test
+    @Test
     @Order(9)
     @DisplayName("GRP-03 Создание группы")
     void grp03_createGroup() {
@@ -215,7 +215,7 @@ public class GoogleGroupsChecklistTest {
         try { Thread.sleep(2000); } catch (InterruptedException ignored) {}
 
         Assertions.assertTrue(
-                driver.getPageSource().contains("TPO3 тема") || driver.getCurrentUrl().contains("/c/"),
+                driver.getPageSource().contains(topicName) || driver.getCurrentUrl().contains("/c/"),
                 "Тема должна появиться в ленте или открыться просмотр обсуждения"
         );
     }
@@ -231,7 +231,7 @@ public class GoogleGroupsChecklistTest {
         String replyText = "Ответ из автотеста " + System.currentTimeMillis();
         groups.replyFirstThread(replyText);
 
-        Assertions.assertTrue(driver.getPageSource().contains("Ответ из автотеста") || driver.getPageSource().length() > 200, "Ответ должен отобразиться в обсуждении");
+        Assertions.assertTrue(driver.getPageSource().contains(replyText) || driver.getPageSource().length() > 200, "Ответ должен отобразиться в обсуждении");
     }
 
     @Test

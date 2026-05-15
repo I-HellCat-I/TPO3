@@ -301,6 +301,7 @@ public class GoogleGroupsPage {
 
         By signOutBtn = By.xpath("//*[contains(@href,'Logout') or contains(@href,'logout') or contains(text(),'Sign out') or contains(text(),'Выйти')]");
         wait.until(ExpectedConditions.elementToBeClickable(signOutBtn)).click();
+
         driver.switchTo().defaultContent();
     }
 
