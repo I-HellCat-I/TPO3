@@ -60,7 +60,6 @@ public class GoogleGroupsPage {
                     + " | //div[@role='button'][contains(.,'Начать обсуждение') or contains(.,'Новая тема') or contains(.,'New conversation')]"
     );
 
-    // Универсальный бронебойный клик (ваш метод)
     private void clickElement(WebElement element) {
         try {
             ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", element);
@@ -146,6 +145,7 @@ public class GoogleGroupsPage {
         waitForGroupsShell();
     }
 
+    // --- GRP-01 Вступление в публичную группу	 ---
     public void clickJoinGroup() {
         wait.until(ExpectedConditions.elementToBeClickable(JOIN_BUTTON)).click();
 
@@ -201,7 +201,9 @@ public class GoogleGroupsPage {
 
         WebElement postBtn = w.until(ExpectedConditions.elementToBeClickable(sendBtnLoc));
         clickElement(postBtn);
+        Thread.sleep(2000);
         wait.until(ExpectedConditions.invisibilityOfElementLocated(sendBtnLoc));
+        Thread.sleep(2000);
     }
 
     // --- MSG-02 Отправка ответа ---
@@ -239,6 +241,7 @@ public class GoogleGroupsPage {
                 "//div[@role='button' and (contains(@aria-label,'Post message') or contains(@aria-label,'Отправить сообщение') or .//span[text()='Post message' or text()='Отправить сообщение' or text()='Post' or text()='Опубликовать'])]"
         )));
         clickElement(postBtn);
+        handleCaptchaManuallyIfPresent();
 
         Thread.sleep(2000);
     }
@@ -247,7 +250,6 @@ public class GoogleGroupsPage {
     public void deleteOwnPostViaMoreMenu() {
         WebDriverWait localWait = new WebDriverWait(driver, Duration.ofSeconds(10));
 
-        // 1. Открываем первый тред
         WebElement firstThread = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
                 "(//a[contains(@href, '/c/')])[1]"
         )));
@@ -259,12 +261,10 @@ public class GoogleGroupsPage {
 
         try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
 
-        // 2. Ищем иконку корзины (Удалить) напрямую (с учетом jsname="nUV0Pd" из вашего HTML). Берем последнюю корзину в списке (ваше последнее сообщение)
         WebElement directDelete = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
-                "(//div[@role='button' and (@jsname='nUV0Pd' or contains(@aria-label, 'Удалить') or contains(@aria-label, 'Delete') or contains(@data-tooltip, 'Удалить') or contains(@data-tooltip, 'Delete'))])[last()]"
+                "(//div[@role='button' and (contains(@aria-label, 'Удалить') or contains(@aria-label, 'Delete') or contains(@data-tooltip, 'Удалить') or contains(@data-tooltip, 'Delete'))])[last()]"
         )));
 
-        // Гугл любит прятать корзину, пока на нее не наведешь мышь. JS-клик обходит это!
         try {
             localWait.until(ExpectedConditions.elementToBeClickable(directDelete)).click();
         } catch (Exception e) {
@@ -273,7 +273,6 @@ public class GoogleGroupsPage {
 
         try { Thread.sleep(500); } catch (InterruptedException ignored) {}
 
-        // 3. Подтверждаем удаление в модальном окне
         By confirmLeaveBtn = By.xpath(
                 "//div[@role='alertdialog' or @role='dialog']//div[@role='button' and (@data-id='EBS5u' or .//span[contains(text(),'Leave') or contains(text(),'Покинуть') or contains(text(),'Выйти') or contains(text(),'Выход') or contains(text(),'Yes') or contains(text(),'Да')])]"
         );
@@ -289,7 +288,7 @@ public class GoogleGroupsPage {
         localWait.until(ExpectedConditions.invisibilityOfElementLocated(By.xpath("//div[@role='alertdialog']")));
         try { Thread.sleep(1000); } catch (InterruptedException ignored) {}
     }
-
+    // --- AUTH-02 Логаут ---
     public void logoutViaProfileMenu() {
         wait.until(ExpectedConditions.elementToBeClickable(PROFILE_AVATAR)).click();
         try {
@@ -309,14 +308,12 @@ public class GoogleGroupsPage {
     public void leaveGroupFromMembershipSettings() {
         WebDriverWait localWait = new WebDriverWait(driver, Duration.ofSeconds(10));
 
-        // Строго по вашему HTML-коду ищем кнопку "Выход из группы"
         By leaveGroupBtnDirect = By.xpath(
                 "//div[@role='button' and (contains(@aria-label, 'Выход из группы') or contains(@aria-label, 'Leave group') or .//span[contains(text(), 'Выход из группы') or contains(text(), 'Leave group')]) ]"
         );
 
         List<WebElement> directLeaveBtns = driver.findElements(leaveGroupBtnDirect);
 
-        // 1. Проверяем, есть ли кнопка прямо на странице (бывает в новом дизайне)
         if (!directLeaveBtns.isEmpty() && directLeaveBtns.get(0).isDisplayed()) {
             WebElement leave = directLeaveBtns.get(0);
             try {
@@ -325,7 +322,6 @@ public class GoogleGroupsPage {
                 ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", leave);
             }
         } else {
-            // 2. Иначе открываем меню "Моё участие" (стандартный сценарий)
             By membershipLink = By.xpath(
                     "//a[contains(@href, '/membership') or contains(.,'My membership') or contains(.,'Моё участие') or contains(.,'Настройки моего участия')]"
                             + " | //div[@role='button'][contains(.,'My membership') or contains(.,'Моё участие')]"
@@ -347,7 +343,6 @@ public class GoogleGroupsPage {
             }
         }
 
-        // Подтверждение выхода в модальном окне
         By confirmLeaveBtn = By.xpath(
                 "//div[@role='dialog']//button[contains(.,'Leave') or contains(.,'Покинуть') or contains(.,'Выйти') or contains(.,'Выход') or contains(.,'Yes') or contains(.,'Да')]"
                         + " | //div[@role='dialog']//div[@role='button'][contains(.,'Leave') or contains(.,'Покинуть') or contains(.,'Выйти') or contains(.,'Выход') or contains(.,'Yes') or contains(.,'Да')]"
@@ -361,7 +356,6 @@ public class GoogleGroupsPage {
             }
             localWait.until(ExpectedConditions.invisibilityOfElementLocated(confirmLeaveBtn));
         } catch (Exception ignored) {
-            // Диалог мог не появиться - Гугл часто кикает сразу
         }
     }
 
@@ -380,7 +374,7 @@ public class GoogleGroupsPage {
             clickElement(createBtnElement);
         }
     }
-
+    // --- GRP-03 Создание группы ---
     public String createGroupWithCaptchaFlow(String displayName, String groupEmailLocalPart, String description) {
         WebDriverWait w = new WebDriverWait(driver, Duration.ofSeconds(15));
 
@@ -394,8 +388,8 @@ public class GoogleGroupsPage {
                 "//input[contains(@aria-label,'Group email') or contains(@aria-label,'Адрес')]"
         ));
         if (!emailParts.isEmpty()) {
-            emailParts.get(0).clear();
-            emailParts.get(0).sendKeys(groupEmailLocalPart);
+            emailParts.getFirst().clear();
+            emailParts.getFirst().sendKeys(groupEmailLocalPart);
         }
 
         clickButtonContaining("Next", "Далее");
@@ -429,5 +423,30 @@ public class GoogleGroupsPage {
 
         w.until(ExpectedConditions.urlContains("/g/"));
         return driver.getCurrentUrl();
+    }
+
+    public void handleCaptchaManuallyIfPresent() {
+        driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(1));
+        List<WebElement> captchaFrames = driver.findElements(By.xpath("//iframe[contains(@src, 'recaptcha')]"));
+
+        if (!captchaFrames.isEmpty() && captchaFrames.getFirst().isDisplayed()) {
+
+            try {
+                By captchaAnchor = By.id("recaptcha-anchor");
+
+                WebDriverWait humanWait = new WebDriverWait(driver, Duration.ofSeconds(120));
+
+                humanWait.until(ExpectedConditions.attributeToBe(captchaAnchor, "aria-checked", "true"));
+
+                System.out.println("✅ Капча успешно пройдена! Автотест продолжает работу.");
+            } catch (Exception e) {
+                System.out.println("❌ Ошибка: Вы не успели решить капчу за 2 минуты или структура изменилась.");
+            } finally {
+            }
+        } else {
+            System.out.println("ℹ️ Капча не обнаружена, летим дальше.");
+        }
+
+        driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(1));
     }
 }

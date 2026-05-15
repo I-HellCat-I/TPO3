@@ -77,6 +77,8 @@ public class GoogleGroupsChecklistTest {
         Assumptions.assumeTrue(Credentials.isConfigured());
         GoogleSessionHelper.ensureLoggedIn(utils, driver, wait, Credentials.email(), Credentials.password());
         groups.logoutViaProfileMenu();
+
+        try { Thread.sleep(2000); } catch (InterruptedException ignored) {}
         Assertions.assertTrue(
                 groups.isSignInVisible() || driver.getCurrentUrl().contains("accounts.google.com"),
                 "После выхода должна открыться форма входа или страница аккаунта"
@@ -212,6 +214,7 @@ public class GoogleGroupsChecklistTest {
         String topicName = "TPO3 тема " + System.currentTimeMillis();
         groups.composeNewTopic(topicName, "Тело сообщения из Selenium");
 
+        groups.openGroupUrl(createdGroupUrl);
         try { Thread.sleep(2000); } catch (InterruptedException ignored) {}
 
         Assertions.assertTrue(
