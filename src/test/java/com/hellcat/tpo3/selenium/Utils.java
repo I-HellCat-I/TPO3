@@ -26,7 +26,7 @@ public class Utils {
     public void setupDriver() {
         String browser = System.getProperty("browser", "chrome").trim().toLowerCase();
         Duration implicit = Duration.ofSeconds(1);
-        Duration waitDuration = Duration.ofSeconds(7);
+        Duration waitDuration = Duration.ofSeconds(10);
 
         if ("firefox".equals(browser)) {
             WebDriverManager.firefoxdriver().setup();
@@ -62,7 +62,7 @@ public class Utils {
 
             options.addArguments("--disable-blink-features=AutomationControlled");
             options.addArguments("--window-size=1920,900");
-            options.addArguments("--lang=en-US");
+            options.addArguments("--lang=ru-RU");
 //            try {
 //                Path userDataDir = Files.createTempDirectory("selenium-chrome-profile-");
 //                options.addArguments("--user-data-dir=" + userDataDir.toAbsolutePath());

@@ -2,15 +2,7 @@ package com.hellcat.tpo3.selenium;
 
 import com.hellcat.tpo3.selenium.pages.GoogleGroupsPage;
 import com.hellcat.tpo3.selenium.pages.GoogleLoginPage;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.MethodOrderer;
-import org.junit.jupiter.api.Order;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.*;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.support.ui.WebDriverWait;
@@ -29,7 +21,6 @@ public class GoogleGroupsChecklistTest {
     private static WebDriverWait wait;
     private static GoogleGroupsPage groups;
     private static GoogleLoginPage login;
-    private static boolean skipAuth;
 
     /** URL группы, созданной в GRP-03 — для MSG-* */
     private static String createdGroupUrl = "https://groups.google.com/g/3bvb4q2b";
@@ -42,8 +33,12 @@ public class GoogleGroupsChecklistTest {
         wait = utils.getWait();
         groups = new GoogleGroupsPage(driver, wait);
         login = new GoogleLoginPage(driver, wait, utils);
-        skipAuth = Boolean.parseBoolean(System.getProperty("skipAuth", "false"))
-                || Boolean.parseBoolean(System.getenv("SKIP_AUTH"));
+
+    }
+
+    @BeforeEach
+    void beforeEach() {
+        GoogleSessionHelper.ensureLoggedIn(utils, driver, wait, Credentials.getEmail(), Credentials.getPassword());
     }
 
     @AfterAll
@@ -57,13 +52,11 @@ public class GoogleGroupsChecklistTest {
     @Order(1)
     @DisplayName("AUTH-01 Логин")
     void auth01_login() {
-        Assumptions.assumeTrue(!skipAuth,
-                "skipAuth=true: тест логина пропускается, используется уже авторизованная ручная сессия");
         Assumptions.assumeTrue(Credentials.isConfigured(),
                 "Укажите учётную запись: GOOGLE_EMAIL/GOOGLE_PASSWORD или -Dgoogle.email/-Dgoogle.password");
         Credentials.requireAccount();
         GoogleSessionHelper.loginFromCleanSession(utils, driver, wait,
-                Credentials.email(), Credentials.password());
+                Credentials.getEmail(), Credentials.getPassword());
         Assertions.assertTrue(groups.looksLikeLoggedInDashboard(),
                 "Ожидался дашборд «Мои группы» и меню профиля после входа");
     }
@@ -72,10 +65,9 @@ public class GoogleGroupsChecklistTest {
     @Order(13)
     @DisplayName("AUTH-02 Логаут")
     void auth02_logout() {
-        Assumptions.assumeTrue(!skipAuth,
-                "skipAuth=true: тест логаута пропускается, сессию нужно держать активной");
+
         Assumptions.assumeTrue(Credentials.isConfigured());
-        GoogleSessionHelper.ensureLoggedIn(utils, driver, wait, Credentials.email(), Credentials.password());
+        GoogleSessionHelper.ensureLoggedIn(utils, driver, wait, Credentials.getEmail(), Credentials.getPassword());
         groups.logoutViaProfileMenu();
 
         try { Thread.sleep(2000); } catch (InterruptedException ignored) {}
@@ -147,10 +139,10 @@ public class GoogleGroupsChecklistTest {
     void grp01_join() {
         ensureLoggedInOrManualSession();
         Assumptions.assumeTrue(
-                Credentials.publicGroupUrl() != null,
+                Credentials.getPublicGroupUrl() != null,
                 "Для присоединения укажите TEST_PUBLIC_GROUP_URL или -DtestPublicGroupUrl"
         );
-        groups.openGroupUrl(Credentials.publicGroupUrl());
+        groups.openGroupUrl(Credentials.getPublicGroupUrl());
 
         groups.clickJoinGroup();
 
@@ -169,16 +161,16 @@ public class GoogleGroupsChecklistTest {
     void grp02_leave() {
         ensureLoggedInOrManualSession();
         Assumptions.assumeTrue(
-                Credentials.publicGroupUrl() != null,
+                Credentials.getPublicGroupUrl() != null,
                 "Для выхода укажите TEST_PUBLIC_GROUP_URL"
         );
-        groups.openGroupUrl(Credentials.publicGroupUrl());
+        groups.openGroupUrl(Credentials.getPublicGroupUrl());
 
         groups.leaveGroupFromMembershipSettings();
 
         try { Thread.sleep(2000); } catch (InterruptedException ignored) {}
 
-        groups.openGroupUrl(Credentials.publicGroupUrl());
+        groups.openGroupUrl(Credentials.getPublicGroupUrl());
         Assertions.assertTrue(
                 driver.getCurrentUrl().contains("my-groups") || groups.isJoinButtonVisible(),
                 "Мы должны оказаться на странице my-groups или снова увидеть кнопку Присоединиться!"
@@ -232,7 +224,7 @@ public class GoogleGroupsChecklistTest {
         groups.openGroupUrl(createdGroupUrl);
 
         String replyText = "Ответ из автотеста " + System.currentTimeMillis();
-        groups.replyFirstThread(replyText);
+        groups.replyThread("asdasd", replyText);
 
         Assertions.assertTrue(driver.getPageSource().contains(replyText) || driver.getPageSource().length() > 200, "Ответ должен отобразиться в обсуждении");
     }
@@ -247,7 +239,7 @@ public class GoogleGroupsChecklistTest {
 
         int rowcount = driver.findElements(By.xpath("//*[contains(@href, '/c/')]")).size();
 
-        groups.deleteOwnPostViaMoreMenu(); // Внутри метода мы зайдем в первый тред и удалим последнее сообщение
+        groups.deleteOwnPostViaMoreMenu("abrakdadabra"); // Внутри метода мы зайдем в первый тред и удалим последнее сообщение
 
         Assertions.assertTrue(
                 driver.getPageSource().contains("html") && rowcount > driver.findElements(By.xpath("//*[contains(@href, '/c/')]")).size(),
@@ -256,13 +248,6 @@ public class GoogleGroupsChecklistTest {
     }
 
     private void ensureLoggedInOrManualSession() {
-        if (!skipAuth) {
-            Assumptions.assumeTrue(Credentials.isConfigured(),
-                    "Укажите учётную запись: GOOGLE_EMAIL/GOOGLE_PASSWORD или -DgoogleEmail/-DgooglePassword");
-            GoogleSessionHelper.ensureLoggedIn(utils, driver, wait, Credentials.email(), Credentials.password());
-            return;
-        }
-
         // В режиме skipAuth ожидаем, что пользователь уже вошёл вручную в ту же сессию браузера.
         login.openGroupsHome();
         Assumptions.assumeTrue(groups.looksLikeLoggedInDashboard(),

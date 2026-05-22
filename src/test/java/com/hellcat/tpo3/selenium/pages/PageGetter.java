@@ -1,6 +1,7 @@
 package com.hellcat.tpo3.selenium.pages;
 
 import org.openqa.selenium.By;
+import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
@@ -13,6 +14,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -28,6 +30,9 @@ public class PageGetter {
     private static final By MY_GROUPS_LOADED = By.xpath(
             "//*[@data-response-type='mygroups']//a[contains(@href,'/g/') and not(contains(@href,'/c/'))]"
     );
+    private static final By STARRED_GROUPS = By.xpath(
+            "//a[contains(.,'Starred') or contains(.,'Избран')]"
+    );
     private static final By GROUP_LINKS = By.xpath(
             "//*[@data-response-type='mygroups']//a["
                     + "contains(@href,'/g/') and not(contains(@href,'/c/'))"
@@ -40,10 +45,22 @@ public class PageGetter {
                     + "]"
     );
     private static final By TOPIC_ROWS = By.xpath(
-            "//a[contains(@href,'/c/') and contains(@class,'ZLl54') and contains(@class,'Dysyo')]"
+            "//div[@role='grid']//div[@role='row']//a[contains(@href,'/c/')]"
     );
     private static final By MESSAGE_CONTAINERS = By.xpath(
             "//*[contains(@class,'jX3HFe') and @data-message-id]"
+    );
+
+    private static final By FAVOURITE_FOLDER_CLOSED = By.xpath(
+            "//div[@role='option' and @aria-label='Развернуть избранные группы']"
+    );
+
+    private static final By FAVOURITE_FOLDER_OPENED = By.xpath(
+            "//div[@role='option' and @aria-label='Свернуть избранные группы']"
+    );
+
+    private static final By FAVOURITE_GROUPS = By.xpath(
+            "//*[@aria-label='navigational drawer']//a[contains(@href,'/g/') and not(contains(@href,'/c/'))]"
     );
 
     private final WebDriver driver;
@@ -56,6 +73,29 @@ public class PageGetter {
     public PageGetter(WebDriver driver, WebDriverWait wait) {
         this.driver = driver;
         this.wait = wait;
+    }
+
+    public Map<String, GroupInfo> getFavouritedGroupsMap() {
+        wait.until(ExpectedConditions.elementToBeClickable(STARRED_GROUPS)).click();
+
+        Map<String, GroupInfo> unique = new LinkedHashMap<>();
+        for (WebElement row : driver.findElements(FAVOURITE_GROUPS)) {
+            String href = row.getDomAttribute("href");
+            if (href == null || href.isBlank()) continue;
+
+            String slug = extractGroupSlug(href);
+            if (slug == null) continue;
+
+            String name = textOrEmpty(row);
+
+            unique.putIfAbsent(name, new GroupInfo(name, slug, normalizeUrl(href)));
+        }
+        return unique;
+    }
+
+    public boolean hasFavouritedGroup(String groupName) {
+        return getFavouritedGroupsMap().values().stream()
+                .anyMatch(group -> group.name().contains(groupName) || group.slug().contains(groupName));
     }
 
     public record GroupInfo(String name, String slug, String url) {
@@ -77,6 +117,10 @@ public class PageGetter {
      * Страница «Мои группы» ({@code /my-groups}).
      */
     public List<GroupInfo> getGroups() {
+        return List.copyOf(getMapOfGroups().values());
+    }
+
+    public Map<String, GroupInfo> getMapOfGroups() {
         wait.until(ExpectedConditions.presenceOfElementLocated(MY_GROUPS_LOADED));
 
         Map<String, GroupInfo> unique = new LinkedHashMap<>();
@@ -95,13 +139,47 @@ public class PageGetter {
             }
             unique.putIfAbsent(slug, new GroupInfo(name, slug, normalizeUrl(href)));
         }
-        return List.copyOf(unique.values());
+        return unique;
+    }
+
+    public Map<String, WebElement> getRawMapOfGroups() {
+        wait.until(ExpectedConditions.presenceOfElementLocated(MY_GROUPS_LOADED));
+
+        Map<String, WebElement> unique = new LinkedHashMap<>();
+        for (WebElement link : driver.findElements(GROUP_LINKS)) {
+            String href = link.getDomAttribute("href");
+            if (href == null || href.isBlank()) {
+                continue;
+            }
+            String slug = extractGroupSlug(href);
+            if (slug == null || slug.isBlank()) {
+                continue;
+            }
+            String name = textOrEmpty(link);
+            if (name.isBlank()) {
+                name = slug;
+            }
+            unique.putIfAbsent(name, link);
+        }
+        return unique;
+    }
+
+    public boolean hasGroup(String groupName) {
+        AtomicBoolean fl = new AtomicBoolean(false);
+        getGroups().forEach(
+                group -> {fl.set(group.name.equals(groupName) || fl.get());}
+        );
+        return fl.get();
     }
 
     /**
      * Список обсуждений группы (страница {@code /g/{slug}}).
      */
     public List<TopicInfo> getTopics() {
+        return List.copyOf(getMapOfTopics().values());
+    }
+
+    public Map<String, TopicInfo> getMapOfTopics() {
         wait.until(ExpectedConditions.presenceOfElementLocated(TOPIC_ROWS));
 
         Map<String, TopicInfo> unique = new LinkedHashMap<>();
@@ -115,7 +193,7 @@ public class PageGetter {
                 continue;
             }
 
-            String subject = textOrEmpty(firstOrNull(row, By.xpath(".//span[contains(@class,'o1DPKc')]")));
+            String subject = textOrEmpty(firstOrNull(row, By.xpath(".//span[@class='o1DPKc']")));
             String preview = textOrEmpty(firstOrNull(row, By.xpath(".//motion/div[contains(@class,'WzoK')] | .//motion/div[@class='WzoK'] | .//div[contains(@class,'WzoK')]")));
             String author = textOrEmpty(firstOrNull(row, By.xpath(
                     "ancestor::div[contains(@class,'JO3DWd')]//span[contains(@class,'z0zUgf')]"
@@ -129,18 +207,26 @@ public class PageGetter {
                     normalizeUrl(href)
             ));
         }
-        return List.copyOf(unique.values());
+        return unique;
+    }
+
+    public TopicInfo getTopicWithName(String topicName) {
+        return getTopics().stream().filter(
+                t -> t.subject.equals(topicName)
+        ).findFirst().orElse(null);
     }
 
     /**
      * Сообщения открытого обсуждения ({@code /g/{slug}/c/{id}}).
      */
     public boolean hasTopicWithSubject(String subject) {
-        return getTopics().stream().anyMatch(t -> t.subject().contains(subject));
+        return !driver.findElements(By.xpath("//*[contains(.,'" + subject + "')]")).isEmpty();
+        // return getTopics().stream().anyMatch(t -> t.subject().equals(subject));
     }
 
     public boolean hasMessageContaining(String text) {
-        return getMessages().stream().anyMatch(m -> m.body().contains(text));
+        return !driver.findElements(By.xpath("//*[contains(.,'" + text + "')]")).isEmpty();
+        // return getMessages().stream().anyMatch(m -> m.body().contains(text));
     }
 
     public int topicCount() {

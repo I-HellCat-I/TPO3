@@ -1,11 +1,6 @@
 package com.hellcat.tpo3.selenium.pages;
 
-import org.openqa.selenium.By;
-import org.openqa.selenium.JavascriptExecutor;
-import org.openqa.selenium.Keys;
-import org.openqa.selenium.StaleElementReferenceException;
-import org.openqa.selenium.WebDriver;
-import org.openqa.selenium.WebElement;
+import org.openqa.selenium.*;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
@@ -26,7 +21,7 @@ public class GoogleGroupsPage {
     }
 
     private static final By SIGN_IN = By.xpath(
-            "//a[contains(.,'Sign in') or contains(.,'Войти')]"
+            "//a[contains(.,'Войти') or contains(.,'Далее') or contains(.,'Создать аккаунт')]"
     );
     private static final By MY_GROUPS = By.xpath(
             "//a[contains(.,'My groups') or contains(.,'Мои группы')]"
@@ -60,6 +55,14 @@ public class GoogleGroupsPage {
                     + " | //div[@role='button'][contains(.,'Начать обсуждение') or contains(.,'Новая тема') or contains(.,'New conversation')]"
     );
 
+    private static final By FAVOURITE_BUTTON = By.xpath(
+            "//div[@role='button' and @aria-label='Добавить группу в избранное']"
+    );
+
+    private static final By FAVOURITE_BUTTON_CLICKED = By.xpath(
+            "//div[@role='button' and @aria-label='Удалить группу из избранного']"
+    );
+
     private void clickElement(WebElement element) {
         try {
             ((JavascriptExecutor) driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", element);
@@ -76,7 +79,12 @@ public class GoogleGroupsPage {
     }
 
     public boolean isSignInVisible() {
-        return !driver.findElements(SIGN_IN).isEmpty();
+        try {
+            wait.until(ExpectedConditions.visibilityOfElementLocated(SIGN_IN));
+        } catch (TimeoutException e) {
+            return false;
+        }
+        return true;
     }
 
     public boolean isJoinButtonVisible() {
@@ -207,13 +215,13 @@ public class GoogleGroupsPage {
     }
 
     // --- MSG-02 Отправка ответа ---
-    public void replyFirstThread(String replyText) throws InterruptedException {
+    public void replyThread(String topicToReply, String replyText) throws InterruptedException {
         WebDriverWait localWait = new WebDriverWait(driver, Duration.ofSeconds(10));
 
-        WebElement firstThread = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
-                "(//a[contains(@href, '/c/')])[1]"
+        WebElement thread = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
+                "//a[contains(@href, '/c/')]//span[contains(.,'"+topicToReply+"')]"
         )));
-        clickElement(firstThread);
+        clickElement(thread);
 
         try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
 
@@ -242,24 +250,20 @@ public class GoogleGroupsPage {
         )));
         clickElement(postBtn);
         handleCaptchaManuallyIfPresent();
-
-        Thread.sleep(2000);
     }
 
     // --- MSG-03 Удаление сообщения ---
-    public void deleteOwnPostViaMoreMenu() {
+    public void deleteOwnPostViaMoreMenu(String topicName) {
         WebDriverWait localWait = new WebDriverWait(driver, Duration.ofSeconds(10));
 
         WebElement firstThread = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
-                "(//a[contains(@href, '/c/')])[1]"
+                "//a[contains(@href, '/c/')]//span[contains(.,'"+topicName+"')]"
         )));
         try {
             localWait.until(ExpectedConditions.elementToBeClickable(firstThread)).click();
         } catch (Exception e) {
             ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", firstThread);
         }
-
-        try { Thread.sleep(1500); } catch (InterruptedException ignored) {}
 
         WebElement directDelete = localWait.until(ExpectedConditions.presenceOfElementLocated(By.xpath(
                 "(//div[@role='button' and (contains(@aria-label, 'Удалить') or contains(@aria-label, 'Delete') or contains(@data-tooltip, 'Удалить') or contains(@data-tooltip, 'Delete'))])[last()]"
@@ -271,22 +275,21 @@ public class GoogleGroupsPage {
             ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", directDelete);
         }
 
-        try { Thread.sleep(500); } catch (InterruptedException ignored) {}
-
         By confirmLeaveBtn = By.xpath(
-                "//div[@role='alertdialog' or @role='dialog']//div[@role='button' and (@data-id='EBS5u' or .//span[contains(text(),'Leave') or contains(text(),'Покинуть') or contains(text(),'Выйти') or contains(text(),'Выход') or contains(text(),'Yes') or contains(text(),'Да')])]"
+                "//div[@role='alertdialog' or @role='dialog']//div[@role='button' and (@data-id='EBS5u' or .//span[contains(text(),'Leave') or contains(text(),'Покинуть') or contains(text(),'Выйти') or contains(text(),'Выход') or contains(text(),'ОК') or contains(text(),'Да')])]"
         );
+
         WebElement confirm = localWait.until(ExpectedConditions.presenceOfElementLocated(confirmLeaveBtn));
         try {
-            clickElement(confirm);
+            confirm.click();
             localWait.until(ExpectedConditions.invisibilityOfElementLocated(confirmLeaveBtn));
         } catch (Exception e) {
-            clickButtonContaining("Ok", "Ок");
+            clickButtonContaining("OK", "ОК");
             ((org.openqa.selenium.JavascriptExecutor) driver).executeScript("arguments[0].click();", confirm);
         }
 
         localWait.until(ExpectedConditions.invisibilityOfElementLocated(By.xpath("//div[@role='alertdialog']")));
-        try { Thread.sleep(1000); } catch (InterruptedException ignored) {}
+
     }
     // --- AUTH-02 Логаут ---
     public void logoutViaProfileMenu() {
@@ -448,5 +451,39 @@ public class GoogleGroupsPage {
         }
 
         driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(1));
+    }
+
+    public void favouriteGroup(String groupName) {
+        // Ищем строку (role='row'), внутри которой есть ссылка с именем нашей группы, а затем внутри этой строки ищем кнопку-звезду
+        By starBtnLoc = By.xpath("//*[@role='row' and .//a[contains(.,'" + groupName + "')]]//div[@role='button' and @aria-label='Добавить группу в избранное']");
+        driver.findElements(starBtnLoc).forEach(
+                e -> {
+                    try {
+                        wait.until(ExpectedConditions.elementToBeClickable(e)).click();
+                    } catch (Exception ignored) {}
+                }
+        );
+        try {
+            Thread.sleep(1000);
+        } catch (InterruptedException e) {
+
+        }
+        //wait.until(ExpectedConditions.presenceOfElementLocated(starBtnLoc)).click();
+        // Ждем, пока кнопка не изменит состояние на "Удалить"
+        // wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//*[@role='row' and .//a[contains(.,'" + groupName + "')]]//div[@role='button' and @aria-label='Удалить группу из избранного']")));
+    }
+
+    public void unfavouriteGroup(String groupName) {
+        By unstarBtnLoc = By.xpath("//*[@role='row' and .//a[contains(.,'" + groupName + "')]]//div[@role='button' and @aria-label='Удалить группу из избранного']");
+        driver.findElements(unstarBtnLoc).forEach(
+                e -> {
+                    try {
+                        e.click();
+                    } catch (Exception ignored) {}
+                }
+        );
+        driver.navigate().refresh();
+        // Ждем, пока кнопка не вернется в состояние "Добавить"
+        // wait.until(ExpectedConditions.presenceOfElementLocated(By.xpath("//*[@role='row' and .//a[contains(.,'" + groupName + "')]]//div[@role='button' and @aria-label='Добавить группу в избранное']")));
     }
 }

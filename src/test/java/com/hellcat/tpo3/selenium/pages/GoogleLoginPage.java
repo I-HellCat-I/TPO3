@@ -1,15 +1,13 @@
 package com.hellcat.tpo3.selenium.pages;
 
 import com.hellcat.tpo3.selenium.Utils;
-import org.openqa.selenium.By;
-import org.openqa.selenium.Keys;
-import org.openqa.selenium.WebDriver;
-import org.openqa.selenium.WebElement;
+import org.openqa.selenium.*;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import java.time.Duration;
 import java.util.NoSuchElementException;
+
 
 /**
  * Многошаговый вход Google Accounts. Локаторы — только XPath (требование ТЗ).
@@ -23,16 +21,32 @@ public class GoogleLoginPage {
     private static final By EMAIL_INPUT = By.xpath(
             "//input[@type='email' or @name='identifier']"
     );
+    private static final By ACCOUNT_CHANGE =  By.xpath(
+            "//*[contains(., Change) or contains(., 'Сменить')]"
+    );
     private static final By PASSWORD_INPUT = By.xpath("//input[@type='password' and not(@aria-hidden='true')]");
     private static final By NEXT_BUTTON = By.xpath(
             "//button[.//span[contains(.,'Next') or contains(.,'Далее')]]"
             + " | //div[@role='button' and (.//span[contains(.,'Next') or contains(.,'Далее')])]"
     );
 
+    private static final By WRONG_PASSWORD = By.xpath("//span[contains(.,'Wrong Password') or contains(., 'Неправильный пароль.')]");
+
     public GoogleLoginPage(WebDriver driver, WebDriverWait wait, Utils utils) {
         this.driver = driver;
         this.wait = wait;
         this.utils = utils;
+    }
+    public boolean isOnLoginPage() {
+        try {
+            wait.until( ExpectedConditions.or(
+                    ExpectedConditions.visibilityOfElementLocated(EMAIL_INPUT),
+                    ExpectedConditions.visibilityOfElementLocated(ACCOUNT_CHANGE))
+            );
+        } catch (TimeoutException e) {
+            return false;
+        }
+        return true;
     }
 
     public void openGroupsHome() {
@@ -50,6 +64,15 @@ public class GoogleLoginPage {
         } catch (Exception ignored) {
             // уже на странице аккаунта
         }
+    }
+
+    public boolean isWrongPassword() {
+        try {
+            wait.until(ExpectedConditions.visibilityOfElementLocated(WRONG_PASSWORD));
+        } catch (TimeoutException ex) {
+            return false;
+        }
+        return true;
     }
 
     public void enterEmailAndContinue(String email) {

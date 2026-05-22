@@ -20,6 +20,12 @@ public final class GoogleSessionHelper {
         loginFromCurrentLanding(utils, driver, wait, email, password);
     }
 
+    public static void loginWithWrongPassword(Utils utils, WebDriver driver, WebDriverWait wait,
+                                              String email){
+        driver.manage().deleteAllCookies();
+        loginFromCurrentLanding(utils, driver, wait, email, "5r616253187", true);
+    }
+
     public static void ensureLoggedIn(Utils utils, WebDriver driver, WebDriverWait wait,
                                      String email, String password) {
         GoogleLoginPage login = new GoogleLoginPage(driver, wait, utils);
@@ -37,7 +43,7 @@ public final class GoogleSessionHelper {
     }
 
     private static void loginFromCurrentLanding(Utils utils, WebDriver driver, WebDriverWait wait,
-                                               String email, String password) {
+                                               String email, String password, boolean isWrongPassword) {
         GoogleLoginPage login = new GoogleLoginPage(driver, wait, utils);
         GoogleGroupsPage groups = new GoogleGroupsPage(driver, wait);
         login.openGroupsHome();
@@ -45,7 +51,13 @@ public final class GoogleSessionHelper {
         login.clickSignInIfPresent();
         login.enterEmailInFrameIfNeeded(email);
         login.enterPasswordAndContinue(password);
-        wait.until(ExpectedConditions.urlContains("groups.google.com"));
-        wait.until(d -> groups.looksLikeLoggedInDashboard());
+        if (!isWrongPassword) {
+            wait.until(ExpectedConditions.urlContains("groups.google.com"));
+            wait.until(d -> groups.looksLikeLoggedInDashboard());
+        }
+    }
+    private static void loginFromCurrentLanding(Utils utils, WebDriver driver, WebDriverWait wait,
+                                                String email, String password) {
+        loginFromCurrentLanding(utils, driver, wait, email, password, false);
     }
 }
